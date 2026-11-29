@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AudioResponder: play pre-recorded replies in Meet, Zoom, Teams and more</title>
+<meta name="description" content="AudioResponder is a free, no-install soundboard that runs in your browser and plays your pre-recorded replies into Google Meet, Zoom, Microsoft Teams, Webex, Discord and other video calls through a virtual microphone. Your clips stay on your device.">
+<meta name="theme-color" content="#5b5bf0">
+<meta name="author" content="rijwanul">
+<link rel="canonical" href="https://rijwanul.github.io/AudioResponder/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AudioResponder">
+<meta property="og:title" content="AudioResponder: play pre-recorded replies in Meet, Zoom, Teams and more">
+<meta property="og:description" content="A free, no-install browser soundboard that plays your clips into video calls through a virtual microphone. Step-by-step setup, one-click pads, keyboard shortcuts.">
+<meta property="og:url" content="https://rijwanul.github.io/AudioResponder/">
+<meta property="og:image" content="https://rijwanul.github.io/AudioResponder/social-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AudioResponder: a colourful grid of sound pads with the tagline 'Reply in any video call with one click'">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AudioResponder: play pre-recorded replies in Meet, Zoom, Teams and more">
+<meta name="twitter:description" content="A free, no-install browser soundboard that plays your clips into video calls through a virtual microphone.">
+<meta name="twitter:image" content="https://rijwanul.github.io/AudioResponder/social-preview.png">
+<meta name="twitter:image:alt" content="AudioResponder: a colourful grid of sound pads with the tagline 'Reply in any video call with one click'">
+
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+:root{
+  --bg:#f5f6fb;--surface:#ffffff;--surface-2:#f1f2f9;--text:#14162b;--muted:#646a86;--line:#e3e5f0;
+  --accent:#5b5bf0;--accent-2:#8b5cf6;--accent-soft:#ecedff;--on-accent:#fff;
+  --ok:#0f9d63;--ok-soft:#e2f6ec;--warn:#c76a00;--warn-soft:#fff3df;--bad:#d62839;--bad-soft:#fdeaec;
+  --radius:18px;--shadow:0 1px 2px rgba(20,22,43,.05),0 10px 34px rgba(20,22,43,.08);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0e0f1f;--surface:#181a30;--surface-2:#202340;--text:#eceefb;--muted:#9da2c6;--line:#2b2e4f;
+    --accent:#8387ff;--accent-soft:#262955;--ok:#3ccf8e;--ok-soft:#0f3629;--warn:#f0a43a;--warn-soft:#3a2a0b;--bad:#ff6b79;--bad-soft:#3c1820;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 34px rgba(0,0,0,.35);}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;min-height:100vh}
+button,input,select,summary{font:inherit;color:inherit}
+i[data-lucide],svg.lucide{width:1.15em;height:1.15em;stroke-width:2.2;flex:none}
+a{color:var(--accent)}
+.wrap{max-width:880px;margin:0 auto;padding:24px 16px 40px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;display:grid;place-items:center}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px;flex-wrap:wrap}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:var(--surface);padding:10px 16px;border-radius:12px;cursor:pointer;font-weight:600;text-decoration:none;color:var(--text);transition:transform .08s,box-shadow .15s,background .15s}
+.btn:hover{background:var(--surface-2)}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:var(--on-accent);border-color:transparent;box-shadow:0 6px 18px rgba(91,91,240,.35)}
+.btn-primary:hover{background:linear-gradient(135deg,var(--accent),var(--accent-2));filter:brightness(1.07)}
+.btn-lg{padding:14px 22px;font-size:16px;border-radius:14px}
+.btn-ghost{background:transparent}
+.btn-danger{color:var(--bad)}
+.icon-btn{width:40px;height:40px;padding:0}
+.link{background:none;border:none;color:var(--muted);cursor:pointer;text-decoration:underline;padding:6px;font-size:14px}
+.link:hover{color:var(--text)}
+
+.stepper{display:flex;align-items:flex-start;justify-content:space-between;gap:2px;margin-bottom:18px}
+.st{flex:1;text-align:center;position:relative;color:var(--muted);font-size:12px;background:none;border:none;cursor:pointer;padding:0 0 4px}
+.st:not(:last-child)::after{content:"";position:absolute;top:15px;left:calc(50% + 18px);right:calc(-50% + 18px);height:2px;background:var(--line)}
+.st.done:not(:last-child)::after{background:var(--accent)}
+.st b{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;margin:0 auto 6px;background:var(--surface);border:2px solid var(--line);font-size:13px;transition:border-color .15s,transform .15s}
+.st:hover b{border-color:var(--accent);transform:scale(1.08)}
+.st:hover{color:var(--text)}
+.st:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px}
+.st.on{color:var(--text);font-weight:600}
+.st.on b{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.st.done b{background:var(--accent);border-color:var(--accent);color:#fff}
+.st.done.on b{background:var(--surface);color:var(--accent)}
+.st em{font-style:normal;display:block}
+@media(max-width:700px){.st em{display:none}}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:28px}
+.kicker{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700}
+h1,h2,h3{margin:0}
+.card h2{font-size:26px;margin:6px 0 10px}
+.lead{color:var(--muted);margin:0 0 18px;font-size:16px}
+.hint{color:var(--muted);font-size:13px;margin:10px 0 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;gap:12px}
+.footer{display:flex;align-items:center;justify-content:space-between;margin-top:22px;gap:10px}
+.skip{text-align:center;margin-top:14px}
+
+.tabs{display:inline-flex;background:var(--surface-2);border-radius:12px;padding:4px;gap:4px;margin-bottom:18px}
+.tab{border:none;background:transparent;padding:8px 14px;border-radius:9px;cursor:pointer;display:inline-flex;gap:8px;align-items:center;font-weight:600;color:var(--muted)}
+.tab.on{background:var(--surface);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.app{display:flex;align-items:center;gap:12px;padding:16px;border-radius:14px;border:2px solid var(--line);background:var(--surface);cursor:pointer;font-weight:600;text-align:left}
+.app i,.app svg{width:22px;height:22px;color:var(--accent)}
+.app:hover{border-color:var(--accent)}
+.app.on{border-color:var(--accent);background:var(--accent-soft)}
+
+.opt{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--surface-2)}
+.opt h3{font-size:15px;margin-bottom:6px}
+ol.steps{margin:0;padding-left:0;list-style:none;counter-reset:n;display:flex;flex-direction:column;gap:12px}
+ol.steps li{counter-increment:n;display:flex;gap:12px;align-items:flex-start}
+ol.steps li::before{content:counter(n);flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:13px;display:grid;place-items:center;margin-top:1px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.codebox{position:relative;background:#12132a;color:#d9dcff;border-radius:12px;padding:14px 48px 14px 14px;overflow:auto;white-space:pre-wrap;word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.codebox button{position:absolute;top:8px;right:8px;background:#262850;border:none;color:#fff;border-radius:8px;width:32px;height:32px;cursor:pointer;display:grid;place-items:center}
+
+.callout{display:flex;gap:12px;padding:14px 16px;border-radius:14px;margin-top:16px;font-size:14px}
+.callout.ok{background:var(--ok-soft);color:var(--ok)}
+.callout.warn{background:var(--warn-soft);color:var(--warn)}
+.callout.bad{background:var(--bad-soft);color:var(--bad)}
+.callout.info{background:var(--accent-soft);color:var(--accent)}
+.callout div{color:var(--text)}
+.callout i,.callout svg{margin-top:3px}
+.callout[hidden]{display:none}
+
+.devlist{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.dev{display:flex;align-items:center;gap:12px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;cursor:pointer;background:var(--surface)}
+.dev:hover{border-color:var(--accent)}
+.dev.sel{border-color:var(--accent);background:var(--accent-soft)}
+.dev input{accent-color:var(--accent)}
+.tag{font-size:11px;background:var(--ok-soft);color:var(--ok);padding:2px 8px;border-radius:999px;margin-left:auto;font-weight:700}
+
+.meter{height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden;flex:1;min-width:120px}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#26c281,#f5c542,#ef4444);border-radius:999px;transition:width .05s linear}
+.meterrow{display:flex;gap:12px;align-items:center;margin:16px 0 4px}
+
+details.fix{margin-top:18px;border:1px solid var(--line);border-radius:14px;padding:12px 16px;background:var(--surface-2)}
+details.fix summary{cursor:pointer;font-weight:600;display:flex;align-items:center;gap:8px;list-style:none}
+details.fix summary::-webkit-details-marker{display:none}
+ul.checks{margin:0;padding-left:20px;font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+
+.rec-stage{display:flex;gap:18px;align-items:center;margin:16px 0;padding:18px;background:var(--surface-2);border-radius:16px}
+.rec-btn{width:76px;height:76px;border-radius:50%;border:none;background:#ef4444;color:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:0 8px 22px rgba(239,68,68,.4);flex:none}
+.rec-btn i,.rec-btn svg{width:30px;height:30px}
+.rec-btn.on{animation:pulse 1.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.55)}100%{box-shadow:0 0 0 22px rgba(239,68,68,0)}}
+.rec-info{flex:1;display:flex;flex-direction:column;gap:8px}
+.rec-info b{font-size:24px;font-variant-numeric:tabular-nums}
+.field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);font-weight:600}
+.input,select.input{padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);min-width:0}
+.input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+audio{width:100%;margin:8px 0}
+
+.hero{background:linear-gradient(135deg,var(--accent-soft),var(--surface));border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-bottom:16px;color:var(--muted);font-size:14px}
+.hero b{color:var(--text)}
+.status{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;font-size:13px;font-weight:600;max-width:100%}
+.status span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status.ok{background:var(--ok-soft);color:var(--ok)}
+.status.warn{background:var(--warn-soft);color:var(--warn)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--shadow);margin-bottom:18px}
+.toolbar .sp{flex:1}
+.vol{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.vol input{width:120px;accent-color:var(--accent)}
+.switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;font-weight:600;user-select:none}
+.switch input{appearance:none;width:42px;height:24px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;transition:background .15s;margin:0;flex:none}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.switch input:checked{background:var(--accent)}
+.switch input:checked::after{transform:translateX(18px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.pad{--h:250;position:relative;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,hsl(var(--h) 78% 58%),hsl(calc(var(--h) + 35) 80% 48%));color:#fff;box-shadow:0 8px 22px hsl(var(--h) 70% 40% / .35);transition:transform .1s}
+.pad:hover{transform:translateY(-2px)}
+.pad.playing{outline:4px solid rgba(255,255,255,.7)}
+.pad-main{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:6px;width:100%;min-height:128px;padding:16px;border:none;background:transparent;color:#fff;cursor:pointer;text-align:left;font-size:19px;font-weight:700}
+.pad-name{word-break:break-word}
+.pad kbd{position:absolute;top:12px;left:14px;background:rgba(255,255,255,.22);padding:2px 9px;border-radius:8px;font-size:12px;font-weight:700}
+.pad-tools{position:absolute;top:8px;right:8px;display:flex;gap:4px;opacity:0;transition:opacity .15s}
+.pad:hover .pad-tools,.pad:focus-within .pad-tools{opacity:1}
+@media(hover:none){.pad-tools{opacity:1}}
+.pad-tools button{width:30px;height:30px;border-radius:9px;border:none;background:rgba(0,0,0,.28);color:#fff;cursor:pointer;display:grid;place-items:center}
+.pad-tools button:hover{background:rgba(0,0,0,.5)}
+.eq{display:none;gap:3px;height:16px;align-items:flex-end}
+.pad.playing .eq{display:flex}
+.eq i{width:4px;background:#fff;border-radius:2px;animation:eq .7s infinite ease-in-out}
+.eq i:nth-child(2){animation-delay:.15s}.eq i:nth-child(3){animation-delay:.3s}
+@keyframes eq{0%,100%{height:4px}50%{height:16px}}
+.empty{text-align:center;padding:48px 20px;border:2px dashed var(--line);border-radius:20px;color:var(--muted)}
+.empty h3{color:var(--text);font-size:20px;margin:10px 0 6px}
+.empty .big{width:64px;height:64px;border-radius:20px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin:0 auto}
+.empty .big i,.empty .big svg{width:30px;height:30px}
+.tip{margin-top:22px;padding:14px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:14px;color:var(--muted)}
+.foot{margin-top:36px;text-align:center;font-size:13px;color:var(--muted)}
+.foot a{color:var(--muted)}
+
+.scrim{position:fixed;inset:0;background:rgba(10,12,30,.55);display:grid;place-items:center;padding:16px;z-index:60;backdrop-filter:blur(3px)}
+.modal{background:var(--surface);border-radius:20px;padding:24px;width:min(520px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.modal h3{font-size:20px;margin-bottom:14px}
+.modal .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#14162b;color:#fff;padding:11px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:80;max-width:90vw;font-size:14px}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#arrow{position:fixed;top:56px;left:18px;z-index:70;display:flex;align-items:flex-start;gap:10px;pointer-events:none;animation:nudge 1s infinite ease-in-out}
+#arrow svg,#arrow i{width:92px;height:92px;stroke-width:3;color:#ef4444;filter:drop-shadow(0 4px 8px rgba(239,68,68,.4))}
+#arrow .bubble{margin-top:26px;background:#ef4444;color:#fff;padding:10px 14px;border-radius:12px;font-weight:700;font-size:15px;box-shadow:0 8px 20px rgba(239,68,68,.4);max-width:230px}
+@keyframes nudge{0%,100%{transform:translate(0,0)}50%{transform:translate(-10px,-10px)}}
+@media(max-width:640px){.card{padding:20px}.footer .btn{flex:1}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<noscript><p style="padding:24px;font-family:sans-serif">AudioResponder needs JavaScript to run. Please enable it and reload.</p></noscript>
+<div class="wrap" id="app"></div>
+<div id="arrow" hidden>
+  <i data-lucide="arrow-up-left"></i>
+  <div class="bubble">Click <u>Allow while visiting the site</u> in the pop-up</div>
+</div>
+<div id="modal-root"></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icons = () => { try { window.lucide && lucide.createIcons(); } catch(e){} };
+const ls = {
+  get:(k,d)=>{ try{ const v=localStorage.getItem(k); return v===null?d:v; }catch(e){ return d; } },
+  set:(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} }
+};
+let toastTimer;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),3600); }
+async function copyText(txt){
+  try { await navigator.clipboard.writeText(txt); toast('Copied'); }
+  catch(e){ const a=document.createElement('textarea'); a.value=txt; document.body.appendChild(a); a.select(); try{document.execCommand('copy'); toast('Copied');}catch(_){toast('Copy failed');} a.remove(); }
+}
+const fmtTime = ms => { const s=Math.floor(ms/1000); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+const baseName = n => n.split('/').pop().replace(/\.[^.]+$/,'');
+const safeName = s => (s||'clip').replace(/[\\/:*?"<>|]+/g,'_').trim() || 'clip';
+
+/* ---------- constants ---------- */
+const LINKS = {
+  winNew:'https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip',
+  winOld:'https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip',
+  macCable:'https://download.vb-audio.com/Download_MAC/VBCable_MACDriver_Pack108.zip',
+  blackhole:'https://github.com/ExistentialAudio/BlackHole/releases/latest',
+  repo:'https://github.com/rijwanul/AudioResponder',
+  site:'https://rijwanul.com'
+};
+const LINUX_CMD =
+'pactl load-module module-null-sink sink_name=soundboard sink_properties=device.description=Soundboard\n' +
+'pactl load-module module-remap-source master=soundboard.monitor source_name=soundboard_mic source_properties=device.description=SoundboardMic';
+const BREW_CMD = 'brew install blackhole-2ch';
+const OUT_CABLE = /cable.*input|blackhole|soundboard/i;
+const IN_CABLE  = /cable.*output|blackhole|soundboard/i;
+const SILENT = 0.002;
+const OS_NAMES = {win:'Windows', mac:'macOS', linux:'Linux'};
+const APPS = {
+  meet:   {name:'Google Meet',     icon:'video',        path:'Click the <b>^</b> arrow next to the microphone button in the call bar (or <b>⋮ More options → Settings → Audio → Microphone</b>)'},
+  zoom:   {name:'Zoom',            icon:'video',        path:'Open <b>Settings (⚙) → Audio → Microphone</b> (or click the <b>^</b> arrow next to Mute)'},
+  teams:  {name:'Microsoft Teams', icon:'users',        path:'Open <b>Settings → Devices → Microphone</b>'},
+  webex:  {name:'Webex',           icon:'monitor-speaker', path:'Click the <b>^</b> arrow next to Mute (or open <b>Settings → Audio</b>) and pick the microphone'},
+  discord:{name:'Discord',         icon:'headphones',   path:'Open <b>User Settings → Voice &amp; Video → Input Device</b>'},
+  jitsi:  {name:'Jitsi Meet',      icon:'video',        path:'Click the <b>^</b> arrow next to the microphone button (or open <b>Settings → Audio → Microphone</b>)'},
+  other:  {name:'Another app',     icon:'app-window',   path:"Open the app's audio or microphone settings"}
+};
+const STEPS = ['Your app','Get cable','Install','Allow','Output','Test beep','Record','Try it','In your app'];
+const N = STEPS.length;
+
+function detectOS(){
+  const p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+  if (/mac/i.test(p)) return 'mac';
+  if (/linux|cros|x11/i.test(p) && !/android/i.test(navigator.userAgent)) return 'linux';
+  return 'win';
+}
+
+/* ---------- state ---------- */
+const S = {
+  view: ls.get('setupDone','0')==='1' ? 'dash' : 'wizard',
+  step: 1, maxStep: 1,
+  os: detectOS(),
+  app: ls.get('app',''),
+  perm: 'unknown', waiting: false,
+  outputs: [], inputs: [],
+  defOutCable: false, defInCable: false,
+  outId: ls.get('outId',''),
+  micId: ls.get('micId',''),
+  monId: ls.get('monId',''),
+  monitor: ls.get('monitor','0')==='1',
+  volume: isNaN(parseFloat(ls.get('volume','1'))) ? 1 : parseFloat(ls.get('volume','1')),
+  clips: [],
+  resBeep: null, beepDone: false,
+  resTry: null, tested: false, appDone: false,
+  fixOpen: false
+};
+
+/* ---------- storage (IndexedDB) ---------- */
+const dbp = new Promise((res,rej)=>{
+  try{
+    const r = indexedDB.open('meet_soundboard_v2',1);
+    r.onupgradeneeded = () => r.result.createObjectStore('clips',{keyPath:'id',autoIncrement:true});
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }catch(e){ rej(e); }
+});
+let memId = 1, dbOk = true;
+const tx = (mode, fn) => dbp.then(db => new Promise((res,rej)=>{
+  const t = db.transaction('clips',mode); const r = fn(t.objectStore('clips'));
+  t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error);
+}));
+async function loadClips(){
+  try { S.clips = (await tx('readonly', s=>s.getAll())) || []; }
+  catch(e){ dbOk = false; S.clips = []; }
+}
+async function addClip(blob, name){
+  const rec = {name, blob, created: Date.now()};
+  if (dbOk){ try { rec.id = await tx('readwrite', s=>s.add(rec)); } catch(e){ dbOk=false; } }
+  if (!dbOk){ rec.id = 'm'+(memId++); toast('Storage is unavailable here: clips will be lost when you close the page.'); }
+  S.clips.push(rec); return rec;
+}
+async function updateClip(c){ if (dbOk) try { await tx('readwrite', s=>s.put(c)); } catch(e){} }
+async function removeClip(id){
+  if (dbOk) try { await tx('readwrite', s=>s.delete(id)); } catch(e){}
+  S.clips = S.clips.filter(c=>c.id!==id);
+  const rec = audioEls.get('c'+id); if (rec){ rec.el.pause(); audioEls.delete('c'+id); }
+  const u = urls.get('c'+id); if (u){ URL.revokeObjectURL(u); urls.delete('c'+id); }
+}
+
+/* ---------- loudness check (is a recording silent?) ---------- */
+let decodeCtx = null;
+async function blobPeak(blob){
+  try {
+    const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    decodeCtx = decodeCtx || new AC(1,1,44100);
+    const buf = await decodeCtx.decodeAudioData(await blob.arrayBuffer());
+    let m = 0;
+    for (let ch=0; ch<buf.numberOfChannels; ch++){ const d=buf.getChannelData(ch); for (let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if (a>m) m=a; } }
+    return m;
+  } catch(e){ return null; }
+}
+async function clipPeak(c){ if (c._peak === undefined) c._peak = await blobPeak(c.blob); return c._peak; }
+
+/* ---------- devices ---------- */
+async function micPermission(){
+  try { return (await navigator.permissions.query({name:'microphone'})).state; } catch(e){ return 'unknown'; }
+}
+async function scanDevices(prompt){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices){ S.perm='unsupported'; return; }
+  let devs = await navigator.mediaDevices.enumerateDevices();
+  const labelled = devs.some(d=>d.kind==='audiooutput' && d.label);
+  const perm = await micPermission();
+  let stream = null;
+  if (prompt || (!labelled && perm==='granted')){
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      devs = await navigator.mediaDevices.enumerateDevices(); // read the list while the mic is open: names are hidden otherwise
+      S.perm = 'granted';
+    } catch(e){ S.perm = e.name || 'error'; }
+  } else {
+    S.perm = (labelled || perm==='granted') ? 'granted' : (perm==='denied' ? 'NotAllowedError' : 'unknown');
+  }
+  if (stream) stream.getTracks().forEach(t=>t.stop());
+  const real = d => d.deviceId && d.deviceId!=='default' && d.deviceId!=='communications';
+  const dOut = devs.find(d=>d.kind==='audiooutput' && d.deviceId==='default');
+  const dIn  = devs.find(d=>d.kind==='audioinput'  && d.deviceId==='default');
+  S.defOutCable = !!(dOut && OUT_CABLE.test(dOut.label));
+  S.defInCable  = !!(dIn && IN_CABLE.test(dIn.label));
+  S.outputs = devs.filter(d=>d.kind==='audiooutput' && real(d)).map((d,i)=>({deviceId:d.deviceId, label:d.label||('Unnamed output '+(i+1))}));
+  S.inputs  = devs.filter(d=>d.kind==='audioinput'  && real(d)).map((d,i)=>({deviceId:d.deviceId, label:d.label||('Unnamed microphone '+(i+1))}));
+  if (!S.outputs.some(d=>d.deviceId===S.outId)){
+    const c = S.outputs.find(d=>OUT_CABLE.test(d.label));
+    S.outId = c ? c.deviceId : '';
+    ls.set('outId', S.outId);
+  }
+}
+const outLabel = () => { const d=S.outputs.find(d=>d.deviceId===S.outId); return d ? d.label : ''; };
+const hasCable = () => S.outputs.some(d=>OUT_CABLE.test(d.label));
+const realMics = () => S.inputs.filter(d=>!IN_CABLE.test(d.label));
+const pickMic = () => { const m = realMics(); return (m.find(d=>d.deviceId===S.micId) || m[0] || {deviceId:''}).deviceId; };
+function monitorSink(){
+  if (S.monId && S.outputs.some(d=>d.deviceId===S.monId)) return S.monId;
+  if (S.defOutCable){ const d = S.outputs.find(d=>!OUT_CABLE.test(d.label)); return d ? d.deviceId : ''; }
+  return '';
+}
+function meetMicName(){
+  const l = outLabel();
+  if (/cable/i.test(l)) return 'CABLE Output (VB-Audio Virtual Cable)';
+  if (/blackhole/i.test(l)) return l;
+  if (/soundboard/i.test(l)) return 'SoundboardMic';
+  const i = S.inputs.find(d=>IN_CABLE.test(d.label));
+  return i ? i.label : 'your virtual cable (the "Output" side)';
+}
+const appInfo = () => APPS[S.app] || APPS.other;
+
+/* ---------- playback ---------- */
+const audioEls = new Map(), urls = new Map();
+function urlFor(key, blob){ if(!urls.has(key)) urls.set(key, URL.createObjectURL(blob)); return urls.get(key); }
+function markPlaying(key, on){
+  if (key[0]!=='c') return;
+  const p = document.querySelector('.pad[data-id="'+key.slice(1)+'"]'); if (p) p.classList.toggle('playing', on);
+}
+function hook(el, key){ el.onplay=()=>markPlaying(key,true); el.onended=()=>markPlaying(key,false); el.onpause=()=>markPlaying(key,false); }
+function resetSinks(){ audioEls.forEach(r=>{ r.sink=null; r.monSink=null; }); }
+async function playSource(key, url){
+  let rec = audioEls.get(key);
+  if (!rec){ rec = {el:new Audio(url), sink:null, mon:null, monSink:null}; rec.el.preload='auto'; hook(rec.el,key); audioEls.set(key,rec); }
+  const want = S.outId || '';
+  try {
+    if (rec.sink !== want){
+      if (want && !rec.el.setSinkId) throw new Error('This browser cannot choose an output per tab. Use Chrome or Edge.');
+      if (rec.el.setSinkId) await rec.el.setSinkId(want);
+      rec.sink = want;
+    }
+  } catch(e){
+    toast(e.name==='NotAllowedError' ? 'The browser blocked that output. Open Setup and allow microphone access again.' : 'Output error: '+e.message);
+    return false;
+  }
+  rec.el.volume = S.volume; rec.el.currentTime = 0;
+  try { await rec.el.play(); } catch(e){ toast('Playback failed: '+e.message); return false; }
+  if (S.monitor && want){
+    const msink = monitorSink();
+    if (msink !== want){
+      if (!rec.mon) rec.mon = new Audio(url);
+      try { if (rec.mon.setSinkId && rec.monSink !== msink){ await rec.mon.setSinkId(msink); rec.monSink = msink; } } catch(e){}
+      rec.mon.volume = S.volume; rec.mon.currentTime = 0;
+      rec.mon.play().catch(()=>toast('Could not play on your speakers.'));
+    }
+  }
+  return true;
+}
+async function playClip(c){
+  if (!S.outId) toast('No output chosen: playing on your speakers. Pick your cable in Settings.');
+  clipPeak(c).then(pk=>{
+    if (pk !== null && pk < SILENT && !c._warned){ c._warned = true; toast('"'+c.name+'" is silent. It was probably recorded with the wrong microphone. Please record it again.'); }
+  });
+  return playSource('c'+c.id, urlFor('c'+c.id, c.blob));
+}
+function stopAll(){ audioEls.forEach(r=>{ r.el.pause(); r.el.currentTime=0; if(r.mon){ r.mon.pause(); r.mon.currentTime=0; } }); }
+function setVolume(v){ S.volume=v; ls.set('volume',String(v)); audioEls.forEach(r=>{ r.el.volume=v; if(r.mon) r.mon.volume=v; }); }
+
+function beepBlob(){
+  const sr=22050, n=Math.floor(sr*0.7), buf=new ArrayBuffer(44+n*2), v=new DataView(buf);
+  const w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF'); v.setUint32(4,36+n*2,true); w(8,'WAVE'); w(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,'data'); v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){
+    const t=i/sr, f=t<0.3?660:880, env=Math.min(1,(n-i)/4000)*Math.min(1,i/200);
+    v.setInt16(44+i*2, Math.sin(2*Math.PI*f*t)*0.45*32767*env, true);
+  }
+  return new Blob([buf],{type:'audio/wav'});
+}
+const playBeep = () => playSource('beep', urlFor('beep', beepBlob()));
+
+/* Plays something and listens on the cable's microphone side to prove the sound arrived. */
+async function runMeasure(playFn, ms, barSel){
+  const inp = S.inputs.find(d=>IN_CABLE.test(d.label));
+  if (!inp){ await playFn(); return {status:'noinput'}; }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:inp.deviceId},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  } catch(e){ await playFn(); return {status:'error', msg:e.name}; }
+  const ctx = new (window.AudioContext||window.webkitAudioContext)();
+  try { await ctx.resume(); } catch(e){}
+  const an = ctx.createAnalyser(); an.fftSize = 1024;
+  ctx.createMediaStreamSource(stream).connect(an);
+  const buf = new Float32Array(an.fftSize); let peak = 0; const bar = $(barSel);
+  const ok = await playFn();
+  const t0 = performance.now();
+  await new Promise(res=>{
+    const tick=()=>{
+      an.getFloatTimeDomainData(buf);
+      let m=0; for(let i=0;i<buf.length;i++){ const a=Math.abs(buf[i]); if(a>m) m=a; }
+      if (m>peak) peak=m;
+      if (bar) bar.style.width = Math.min(100,m*250)+'%';
+      if (performance.now()-t0 < ms) requestAnimationFrame(tick); else res();
+    };
+    tick();
+  });
+  stream.getTracks().forEach(t=>t.stop()); ctx.close();
+  if (bar) bar.style.width='0%';
+  if (ok===false) return {status:'error', msg:'playback failed'};
+  return {status: peak>SILENT ? 'ok' : 'silent', peak, input: inp.label};
+}
+
+/* ---------- ZIP ---------- */
+const EXT = {'audio/webm':'webm','audio/ogg':'ogg','audio/mpeg':'mp3','audio/mp3':'mp3','audio/wav':'wav','audio/x-wav':'wav','audio/wave':'wav','audio/mp4':'m4a','audio/x-m4a':'m4a','audio/aac':'aac','audio/flac':'flac'};
+const MIME = {webm:'audio/webm',ogg:'audio/ogg',oga:'audio/ogg',opus:'audio/ogg',mp3:'audio/mpeg',wav:'audio/wav',m4a:'audio/mp4',mp4:'audio/mp4',aac:'audio/aac',flac:'audio/flac'};
+const extOf = b => EXT[(b.type||'').split(';')[0]] || 'audio';
+const crcTable = (()=>{ const t=[]; for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(u8){ let c=0xFFFFFFFF; for(let i=0;i<u8.length;i++) c=crcTable[(c^u8[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function makeZip(files){
+  const enc=new TextEncoder(), parts=[], central=[]; let offset=0;
+  for (const f of files){
+    const nameB=enc.encode(f.name), crc=crc32(f.data), size=f.data.length;
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0x0800,true); lh.setUint16(12,0x21,true);
+    lh.setUint32(14,crc,true); lh.setUint32(18,size,true); lh.setUint32(22,size,true); lh.setUint16(26,nameB.length,true);
+    parts.push(new Uint8Array(lh.buffer), nameB, f.data);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint16(8,0x0800,true); ch.setUint16(14,0x21,true);
+    ch.setUint32(16,crc,true); ch.setUint32(20,size,true); ch.setUint32(24,size,true); ch.setUint16(28,nameB.length,true); ch.setUint32(42,offset,true);
+    central.push(new Uint8Array(ch.buffer), nameB);
+    offset += 30+nameB.length+size;
+  }
+  let cd=0; central.forEach(p=>cd+=p.length);
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true); end.setUint16(8,files.length,true); end.setUint16(10,files.length,true); end.setUint32(12,cd,true); end.setUint32(16,offset,true);
+  return new Blob([...parts,...central,new Uint8Array(end.buffer)],{type:'application/zip'});
+}
+async function inflateRaw(u8){
+  const ds=new DecompressionStream('deflate-raw');
+  return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(ds)).arrayBuffer());
+}
+async function readZip(buf){
+  const dv=new DataView(buf), u8=new Uint8Array(buf), dec=new TextDecoder(); let eocd=-1;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-65557);i--){ if(dv.getUint32(i,true)===0x06054b50){ eocd=i; break; } }
+  if (eocd<0) throw new Error('not a ZIP file');
+  const count=dv.getUint16(eocd+10,true); let p=dv.getUint32(eocd+16,true); const out=[];
+  for(let n=0;n<count;n++){
+    if (dv.getUint32(p,true)!==0x02014b50) throw new Error('corrupt ZIP');
+    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), nlen=dv.getUint16(p+28,true), elen=dv.getUint16(p+30,true), clen=dv.getUint16(p+32,true), lho=dv.getUint32(p+42,true);
+    const name=dec.decode(u8.subarray(p+46,p+46+nlen)); p+=46+nlen+elen+clen;
+    if (name.endsWith('/') || name.startsWith('__MACOSX') || name.split('/').pop().startsWith('.')) continue;
+    const ext=(name.split('.').pop()||'').toLowerCase(); if(!MIME[ext]) continue;
+    const start=lho+30+dv.getUint16(lho+26,true)+dv.getUint16(lho+28,true), raw=u8.subarray(start,start+csize);
+    let data; if(method===0) data=raw; else if(method===8) data=await inflateRaw(raw); else continue;
+    out.push({name,ext,data});
+  }
+  return out;
+}
+function saveBlob(blob, filename){
+  const url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+async function exportZip(){
+  if (!S.clips.length){ toast('No clips to export yet.'); return; }
+  const used={}, files=[];
+  for (const c of S.clips){
+    let base=safeName(c.name), n=base, k=1; while(used[n.toLowerCase()]) n=base+' ('+(++k)+')'; used[n.toLowerCase()]=1;
+    files.push({name:n+'.'+extOf(c.blob), data:new Uint8Array(await c.blob.arrayBuffer())});
+  }
+  saveBlob(makeZip(files),'audioresponder_clips.zip'); toast('Exported '+files.length+' clip(s)');
+}
+async function importFiles(fileList){
+  let n=0;
+  for (const f of [...fileList]){
+    try {
+      if (/\.zip$/i.test(f.name)){
+        for (const en of await readZip(await f.arrayBuffer())){ await addClip(new Blob([en.data],{type:MIME[en.ext]}), baseName(en.name)); n++; }
+      } else if (f.type.startsWith('audio/') || MIME[(f.name.split('.').pop()||'').toLowerCase()]){
+        await addClip(f, baseName(f.name)); n++;
+      }
+    } catch(e){ toast('Could not import '+f.name+': '+e.message); }
+  }
+  toast(n ? 'Added '+n+' clip(s)' : 'No audio files found.');
+  return n;
+}
+
+/* ---------- recorder ---------- */
+const REC = {mr:null, stream:null, chunks:[], blob:null, t0:0, timer:null, ctx:null, raf:0, auto:0};
+function recorderHTML(){
+  const mics = realMics(), sel = pickMic();
+  const noReal = !mics.length;
+  return `
+  <div class="recorder">
+    ${noReal ? `<div class="callout warn" style="margin-top:0"><i data-lucide="triangle-alert"></i><div><b>No real microphone found.</b> Only the virtual cable is listed, and a cable has no sound of its own. Plug in or enable a microphone, then press <b>Rescan</b> in Settings. You can also upload audio files below.</div></div>` : ''}
+    <label class="field">Microphone to record with
+      <select id="rec-mic" class="input" data-change="mic">
+        ${noReal ? '<option value="">No microphone found</option>' : mics.map(d=>`<option value="${esc(d.deviceId)}" ${d.deviceId===sel?'selected':''}>${esc(d.label)}</option>`).join('')}
+      </select>
+    </label>
+    <div class="rec-stage">
+      <button id="rec-btn" class="rec-btn" data-act="rec-toggle" aria-label="Record"><i data-lucide="mic"></i></button>
+      <div class="rec-info">
+        <b id="rec-time">0:00</b>
+        <div class="meter"><i id="rec-bar"></i></div>
+        <span class="hint" id="rec-hint" style="margin:0">Click the red button, speak, click again to stop. The bar should move while you talk.</span>
+      </div>
+    </div>
+    <div id="rec-warn" class="callout bad" hidden><i data-lucide="triangle-alert"></i><div><b>That recording is silent.</b> The selected microphone didn't pick up any sound. Choose your real microphone above (not CABLE) and record again.</div></div>
+    <div id="rec-after" hidden>
+      <audio id="rec-audio" controls></audio>
+      <div class="row">
+        <input id="rec-name" class="input" style="flex:1" placeholder="Name this clip" value="${esc(S.clips.length ? 'Clip '+(S.clips.length+1) : 'First Audio')}">
+        <button class="btn btn-primary" data-act="rec-save"><i data-lucide="check"></i>Save clip</button>
+        <button class="btn btn-ghost" data-act="rec-redo"><i data-lucide="rotate-ccw"></i>Redo</button>
+      </div>
+    </div>
+    <p class="hint">Or <label class="link" style="cursor:pointer">upload audio files / a ZIP<input type="file" accept="audio/*,.zip" multiple hidden data-change="upload"></label> instead.</p>
+  </div>`;
+}
+async function recToggle(){
+  if (REC.mr && REC.mr.state==='recording'){ REC.mr.stop(); return; }
+  try {
+    const id = ($('#rec-mic') && $('#rec-mic').value) || '';
+    if (!id && S.defInCable){ toast('The system default microphone is the virtual cable, which is silent. Plug in a real microphone and press Rescan.'); return; }
+    const stream = await navigator.mediaDevices.getUserMedia({audio: id ? {deviceId:{exact:id}} : true});
+    REC.stream = stream; REC.chunks = [];
+    const mr = new MediaRecorder(stream); REC.mr = mr;
+    mr.ondataavailable = e => { if (e.data.size) REC.chunks.push(e.data); };
+    mr.onstop = async () => {
+      clearInterval(REC.timer); clearTimeout(REC.auto); cancelAnimationFrame(REC.raf);
+      stream.getTracks().forEach(t=>t.stop()); if (REC.ctx) REC.ctx.close(); REC.ctx=null;
+      REC.blob = new Blob(REC.chunks,{type:mr.mimeType||'audio/webm'});
+      const btn=$('#rec-btn'); if(btn) btn.classList.remove('on');
+      const a=$('#rec-audio'); if(a){ a.src=URL.createObjectURL(REC.blob); $('#rec-after').hidden=false; }
+      const h=$('#rec-hint'); if(h) h.textContent='Listen to it below, then save.';
+      const bar=$('#rec-bar'); if(bar) bar.style.width='0%';
+      const pk = await blobPeak(REC.blob), w = $('#rec-warn');
+      if (w) w.hidden = !(pk !== null && pk < SILENT);
+    };
+    mr.start(); REC.t0 = Date.now();
+    $('#rec-btn').classList.add('on'); $('#rec-after').hidden = true; $('#rec-warn').hidden = true; $('#rec-hint').textContent='Recording… click to stop.';
+    REC.timer = setInterval(()=>{ const t=$('#rec-time'); if(t) t.textContent=fmtTime(Date.now()-REC.t0); },200);
+    REC.auto = setTimeout(()=>{ if(REC.mr && REC.mr.state==='recording') REC.mr.stop(); },30000);
+    REC.ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const an = REC.ctx.createAnalyser(); an.fftSize=1024; REC.ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Float32Array(an.fftSize);
+    const tick=()=>{ an.getFloatTimeDomainData(buf); let m=0; for(let i=0;i<buf.length;i++){const a=Math.abs(buf[i]); if(a>m)m=a;} const b=$('#rec-bar'); if(b) b.style.width=Math.min(100,m*200)+'%'; REC.raf=requestAnimationFrame(tick); };
+    tick();
+  } catch(e){
+    toast(e.name==='NotAllowedError' ? 'Microphone is blocked. Allow it from the address bar and try again.' : 'Could not record: '+e.message);
+  }
+}
+async function recSave(){
+  if (!REC.blob) return;
+  const name = ($('#rec-name').value||'').trim() || (S.clips.length ? 'Clip '+(S.clips.length+1) : 'First Audio');
+  await addClip(REC.blob, name); REC.blob = null;
+  toast('Saved "'+name+'"');
+  afterClipAdded();
+}
+function recRedo(){ REC.blob=null; $('#rec-after').hidden=true; $('#rec-warn').hidden=true; $('#rec-time').textContent='0:00'; $('#rec-hint').textContent='Click the red button, speak, click again to stop. The bar should move while you talk.'; }
+function afterClipAdded(){
+  if ($('#modal-root').firstChild) closeModal();
+  if (S.view==='wizard' && S.step===7){ S.step = 8; S.maxStep = Math.max(S.maxStep, 8); }
+  render();
+}
+
+/* ---------- modal ---------- */
+function openModal(html){ $('#modal-root').innerHTML = `<div class="scrim" data-act="close-modal"><div class="modal" role="dialog">${html}</div></div>`; icons(); }
+function closeModal(){
+  $('#modal-root').innerHTML='';
+  if (REC.mr && REC.mr.state==='recording') REC.mr.stop();
+}
+
+/* ---------- shared pieces ---------- */
+const osTabs = () => `<div class="tabs">${['win','mac','linux'].map(k=>`<button class="tab ${S.os===k?'on':''}" data-act="os" data-os="${k}"><i data-lucide="${k==='win'?'monitor':k==='mac'?'laptop':'terminal'}"></i>${OS_NAMES[k]}</button>`).join('')}</div>`;
+const codebox = txt => `<div class="codebox">${esc(txt)}<button data-act="copy" data-txt="${esc(txt)}" title="Copy"><i data-lucide="copy"></i></button></div>`;
+const monitorSwitch = () => `<label class="switch"><input type="checkbox" data-change="monitor" ${S.monitor?'checked':''}>Also play on my speakers (so I can hear it)</label>`;
+const defOutWarn = () => S.defOutCable ? `<div class="callout warn"><i data-lucide="triangle-alert"></i><div><b>Your system's default speaker is the virtual cable.</b> That means normal sound, and the "play on my speakers" option, can't reach your ears. Set your real speakers or headphones as the default playback device in your sound settings.</div></div>` : '';
+
+function appTip(){
+  const a = appInfo();
+  return `<div class="callout info"><i data-lucide="${a.icon}"></i><div><b>Last thing, in ${esc(a.name)}:</b> ${a.path} and choose <b>${esc(meetMicName())}</b>. Everyone else will then hear only your clips, not your voice. Keep this tab open and make sure the app's mic button is <i>unmuted</i>.<br><span style="color:var(--muted)">Menus can look slightly different between versions. If a clip sounds cut off, turn down the app's noise suppression.</span></div></div>`;
+}
+
+function fixKit(open){
+  const outs = S.outputs.map(d=>`<option value="${esc(d.deviceId)}" ${d.deviceId===S.outId?'selected':''}>${esc(d.label)}</option>`).join('');
+  const speakers = S.outputs.filter(d=>!OUT_CABLE.test(d.label));
+  const mon = `<option value="" ${S.monId===''?'selected':''}>Automatic</option>` + speakers.map(d=>`<option value="${esc(d.deviceId)}" ${d.deviceId===S.monId?'selected':''}>${esc(d.label)}</option>`).join('');
+  return `<details class="fix" ${open||S.fixOpen?'open':''}><summary><i data-lucide="wrench"></i>Not working? Check the output and fix it right here</summary>
+    <div class="col" style="margin-top:12px">
+      ${defOutWarn()}
+      <label class="field">Send clips to
+        <select class="input" data-change="out-select"><option value="">System default (speakers)</option>${outs}</select></label>
+      <label class="field">Hear them myself on
+        <select class="input" data-change="mon-select">${mon}</select></label>
+      <div class="row"><button class="btn" data-act="rescan"><i data-lucide="refresh-cw"></i>Rescan devices</button>${monitorSwitch()}</div>
+      <ul class="checks">
+        <li>"Send clips to" is the virtual cable (<b>CABLE Input</b>, <b>BlackHole</b> or <b>Soundboard</b>).</li>
+        <li><b>Windows:</b> Sound settings → <b>Recording</b>: <b>CABLE Output</b> is enabled and not muted.</li>
+        <li><b>Windows:</b> the default playback device is your real speakers or headphones, not <b>CABLE Input</b>.</li>
+        <li>This browser tab isn't muted, and the clip isn't silent (record again with your real microphone).</li>
+        <li>You installed the cable after opening the browser? Restart the browser (and reboot on Windows).</li>
+      </ul>
+    </div></details>`;
+}
+
+/* ---------- wizard views ---------- */
+function step1(){
+  return `<div class="kicker">Step 1 of ${N}</div><h2>Assalamu Alaikum! 👋 Which app will you use?</h2>
+    <p class="lead"><b>AudioResponder</b> plays your pre-recorded replies into a video call through a virtual microphone. Pick your meeting app so the instructions match. It only changes the wording: any app that lets you choose a microphone will work.</p>
+    <div class="apps">${Object.entries(APPS).map(([k,a])=>`<button class="app ${S.app===k?'on':''}" data-act="app" data-app="${k}"><i data-lucide="${a.icon}"></i>${a.name}</button>`).join('')}</div>`;
+}
+function step2(){
+  let body='';
+  if (S.os==='win') body = `
+    <p class="lead">A virtual audio cable is a free driver that adds a fake "microphone" to your computer. Whatever this page plays goes into it, and ${esc(appInfo().name)} listens to it.</p>
+    <div class="row">
+      <a class="btn btn-primary btn-lg" href="${LINKS.winNew}" target="_blank" rel="noopener"><i data-lucide="download"></i>Download VB-CABLE (latest)</a>
+      <a class="btn btn-ghost" href="${LINKS.winOld}" target="_blank" rel="noopener">Older version (Pack43)</a>
+    </div>
+    <p class="hint">Direct download from vb-audio.com. It is a small ZIP file (about 1 MB).</p>`;
+  else if (S.os==='mac') body = `
+    <p class="lead">On a Mac you can use either of these free virtual audio drivers. Pick one.</p>
+    <div class="col">
+      <div class="opt"><h3>Option A: VB-CABLE for Mac</h3>
+        <a class="btn btn-primary" href="${LINKS.macCable}" target="_blank" rel="noopener"><i data-lucide="download"></i>Download VB-CABLE for Mac</a></div>
+      <div class="opt"><h3>Option B: BlackHole (2ch)</h3>
+        <a class="btn" href="${LINKS.blackhole}" target="_blank" rel="noopener"><i data-lucide="external-link"></i>BlackHole releases on GitHub</a>
+        <p class="hint">Or, with Homebrew, run:</p>${codebox(BREW_CMD)}</div>
+    </div>`;
+  else body = `
+    <p class="lead">Linux needs no download. Create a virtual speaker and microphone with these two commands (PipeWire or PulseAudio):</p>
+    ${codebox(LINUX_CMD)}
+    <p class="hint">Run them in a terminal. They last until you log out or reboot, so run them again next time.</p>`;
+  return `<div class="kicker">Step 2 of ${N}</div><h2>Get a virtual audio cable</h2>${osTabs()}${body}`;
+}
+function step3(){
+  let li='';
+  if (S.os==='win') li = `
+    <li><div>Right-click the downloaded ZIP and choose <b>Extract All</b>.</div></li>
+    <li><div>Open the folder, right-click <b>VBCABLE_Setup_x64.exe</b> and choose <b>Run as administrator</b>.</div></li>
+    <li><div>Click <b>Install Driver</b>, then <b>OK</b>.</div></li>
+    <li><div><b>Restart your computer</b> (the VB-CABLE page recommends it), then open this page again.</div></li>`;
+  else if (S.os==='mac') li = `
+    <li><div>Open the downloaded file and run the installer (or finish the <code>brew</code> command).</div></li>
+    <li><div>If macOS blocks it, open <b>System Settings → Privacy &amp; Security</b> and click <b>Allow</b>.</div></li>
+    <li><div>Fully quit and reopen your browser. If the device still does not appear, restart the Mac.</div></li>`;
+  else li = `
+    <li><div>Check it worked: <code>pactl list short sinks</code> should list <b>soundboard</b>.</div></li>
+    <li><div>Fully quit and reopen your browser so it sees the new devices.</div></li>`;
+  return `<div class="kicker">Step 3 of ${N}</div><h2>Install it</h2>${osTabs()}
+    <ol class="steps">${li}</ol>
+    <div class="callout info"><i data-lucide="info"></i><div>Already installed it? Great, just press <b>Next</b>.</div></div>`;
+}
+function step4(){
+  let status='';
+  if (S.perm==='granted') status = `<div class="callout ok"><i data-lucide="check"></i><div><b>Access granted.</b> Found ${S.outputs.length} speaker(s) and ${S.inputs.length} microphone(s).</div></div>`;
+  else if (S.perm==='NotAllowedError') status = `<div class="callout bad"><i data-lucide="triangle-alert"></i><div><b>Access was blocked.</b> Click the icon at the left of the address bar, set <b>Microphone</b> to <b>Allow</b>, then press the button again (reload the page if needed).</div></div>`;
+  else if (S.perm!=='unknown') status = `<div class="callout warn"><i data-lucide="triangle-alert"></i><div>Could not get access (${esc(S.perm)}). Make sure a microphone is connected and the page is opened from <b>https://</b> or <b>http://localhost</b>.</div></div>`;
+  return `<div class="kicker">Step 4 of ${N}</div><h2>Allow access</h2>
+    <p class="lead">Browsers only let a page choose a speaker after you allow the microphone. We use it to list your devices and to record the clips <i>you</i> choose. Nothing leaves your computer.</p>
+    <button class="btn btn-primary btn-lg" data-act="allow"><i data-lucide="mic"></i>${S.perm==='granted'?'Scan again':'Allow microphone access'}</button>
+    <p class="hint">A pop-up appears near the address bar (top-left). Choose <b>Allow while visiting the site</b>.</p>${status}`;
+}
+function step5(){
+  const list = S.outputs.map(d=>`
+    <label class="dev ${d.deviceId===S.outId?'sel':''}"><input type="radio" name="out" value="${esc(d.deviceId)}" data-change="out" ${d.deviceId===S.outId?'checked':''}>
+      <i data-lucide="speaker"></i><span>${esc(d.label)}</span>${OUT_CABLE.test(d.label)?'<b class="tag">Recommended</b>':''}</label>`).join('');
+  const warn = !S.outputs.length
+    ? `<div class="callout warn"><i data-lucide="triangle-alert"></i><div>No output devices found yet. <button class="link" style="padding:0;color:inherit" data-act="goto" data-step="4">Go to step 4 and allow access</button>.</div></div>`
+    : !hasCable() ? `<div class="callout warn"><i data-lucide="triangle-alert"></i><div><b>The virtual cable is not in the list.</b> Make sure it is installed, fully restart your browser (reboot if you are on Windows), then press <b>Rescan</b>.</div></div>` : '';
+  return `<div class="kicker">Step 5 of ${N}</div><h2>Select the output</h2>
+    <p class="lead">Choose the virtual cable (it looks like <b>CABLE Input</b>, <b>BlackHole</b> or <b>Soundboard</b>). Only this tab will use it, so ${esc(appInfo().name)} keeps playing the other people on your speakers.</p>
+    <div class="devlist">${list}</div>${warn}${defOutWarn()}
+    <div style="margin-top:12px"><button class="btn" data-act="rescan"><i data-lucide="refresh-cw"></i>Rescan</button></div>`;
+}
+function resultHTML(r){
+  if (!r) return '';
+  const cont = `<div style="margin-top:10px" class="row"><button class="btn" data-act="skipcheck">Continue anyway</button></div>`;
+  if (r.status==='ok') return `<div class="callout ok"><i data-lucide="check"></i><div><b>It works!</b> The sound arrived on <i>${esc(r.input)}</i>, which is what ${esc(appInfo().name)} will hear.</div></div>`;
+  if (r.status==='silentclip') return `<div class="callout bad"><i data-lucide="triangle-alert"></i><div><b>"${esc(r.name)}" is silent.</b> The cable is probably fine, but this clip has no sound in it. That usually means it was recorded with the wrong microphone (a virtual cable has no sound of its own).
+    <div style="margin-top:10px" class="row"><button class="btn btn-primary" data-act="goto" data-step="7"><i data-lucide="mic"></i>Record it again</button><button class="btn" data-act="skipcheck">Continue anyway</button></div></div></div>`;
+  if (r.status==='silent') return `<div class="callout bad"><i data-lucide="triangle-alert"></i><div><b>Nothing came through the cable.</b> Open "Not working?" below to choose the output again, rescan, and go through the checklist, then test again.${cont}</div></div>`;
+  if (r.status==='noinput') return `<div class="callout warn"><i data-lucide="info"></i><div><b>Sound was played, but I can't verify it.</b> The cable's matching microphone wasn't found. If you turned on "Also play on my speakers" you should have heard it.${cont}</div></div>`;
+  return `<div class="callout bad"><i data-lucide="triangle-alert"></i><div>Test failed: ${esc(r.msg||'unknown error')}.${cont}</div></div>`;
+}
+const failed = r => !!r && r.status!=='ok';
+const micNote = `<p class="hint">While testing, your browser may show a microphone icon. That is the page listening on the cable's microphone side to confirm the sound arrived. Your own voice is not used.</p>`;
+function step6(){
+  return `<div class="kicker">Step 6 of ${N}</div><h2>Test beep</h2>
+    <p class="lead">Play a short beep into the cable. The page listens on the other end of the cable and tells you if it arrived.</p>
+    <div class="row"><button class="btn btn-primary btn-lg" data-act="beep"><i data-lucide="bell-ring"></i>Play test beep</button>${monitorSwitch()}</div>
+    <div class="meterrow"><i data-lucide="activity"></i><div class="meter"><i id="meter6"></i></div></div>
+    ${micNote}
+    ${resultHTML(S.resBeep)}
+    ${fixKit(failed(S.resBeep))}`;
+}
+function step7(){
+  return `<div class="kicker">Step 7 of ${N}</div><h2>Record your first clip</h2>
+    <p class="lead">Say a short reply you often need, like a greeting or a polite answer, and save it. You can add more later.</p>
+    ${recorderHTML()}
+    ${S.clips.length?`<div class="callout ok"><i data-lucide="check"></i><div>You already have ${S.clips.length} clip(s). Press <b>Next</b> to try them.</div></div>`:''}`;
+}
+function step8(){
+  const pads = S.clips.slice(0,6).map((c,i)=>padHTML(c,i,'testclip')).join('');
+  return `<div class="kicker">Step 8 of ${N}</div><h2>Try it out</h2>
+    <p class="lead">Click a clip. It plays into the cable and the meter shows the signal.</p>
+    ${pads ? `<div class="grid" style="margin-bottom:12px">${pads}</div>` : `<div class="callout warn" style="margin-top:0"><i data-lucide="info"></i><div>You have no clips yet. <button class="link" style="padding:0;color:inherit" data-act="goto" data-step="7">Record one in step 7</button>.</div></div>`}
+    <div class="row">${monitorSwitch()}</div>
+    <div class="meterrow"><i data-lucide="activity"></i><div class="meter"><i id="meter8"></i></div></div>
+    ${micNote}
+    ${resultHTML(S.resTry)}
+    ${fixKit(failed(S.resTry))}
+    <div class="callout info"><i data-lucide="info"></i><div><b>Almost there:</b> the clips only reach other people after you choose the cable as the <b>microphone inside ${esc(appInfo().name)}</b>. That is the next step.</div></div>`;
+}
+function step9(){
+  const a = appInfo(), mic = meetMicName();
+  return `<div class="kicker">Step 9 of ${N}</div><h2>Choose the cable as the microphone in ${esc(a.name)}</h2>
+    <p class="lead"><b>This step is required.</b> Steps 1 to 8 only send sound into the virtual cable. Nobody on the call hears it until ${esc(a.name)} is told to use the cable as its microphone.</p>
+    <ol class="steps">
+      <li><div>Join or start a call in ${esc(a.name)} in <b>another tab</b> (or the app). Keep this AudioResponder tab open.</div></li>
+      <li><div>${a.path}.</div></li>
+      <li><div>Choose <b>${esc(mic)}</b> as the microphone.</div></li>
+      <li><div>Leave the app's <b>speaker</b> on your normal speakers or headphones. Do <b>not</b> pick the cable there, or you will hear silence.</div></li>
+      <li><div>Make sure the app's mic button is <b>unmuted</b>. Your real voice is no longer sent, only your clips.</div></li>
+      <li><div>Come back to this tab and click a clip below. Ask someone on the call, or watch the app's mic level bar move.</div></li>
+    </ol>
+    <figure style="margin:16px 0 0"><img src="docs/screenshots/12-meet-change-mic.png" alt="Google Meet: click the arrow next to the microphone button and choose CABLE Output" style="width:100%;max-width:560px;border-radius:12px;border:1px solid var(--line);display:block">
+      <figcaption class="hint">${S.app==='meet'?'Example in Google Meet: click the <b>^</b> arrow next to the microphone button in the call bar and pick the cable.':'Example from Google Meet. '+esc(a.name)+' has a similar microphone menu, usually an arrow next to the mute button or in its audio settings.'}</figcaption></figure>
+    <div class="callout warn"><i data-lucide="mic-off"></i><div>Want to speak normally again? Switch the app's microphone back to your real microphone in the same menu.</div></div>
+    ${S.clips.length?`<div class="grid" style="margin-top:16px">${S.clips.slice(0,6).map((c,i)=>padHTML(c,i,'play')).join('')}</div>`:''}
+    <div class="row" style="margin-top:14px"><button class="btn ${S.appDone?'':'btn-primary'}" data-act="appdone"><i data-lucide="${S.appDone?'check':'circle-check'}"></i>${S.appDone?'Done':"I've set it in "+esc(a.name)}</button></div>
+    <p class="hint">Menus can look slightly different between versions. If a clip sounds cut off, turn down noise suppression in the app.</p>`;
+}
+function isDone(n){
+  switch(n){
+    case 1: return !!S.app;
+    case 2: case 3: return n < S.maxStep;
+    case 4: return S.perm==='granted';
+    case 5: return !!S.outId && S.outputs.some(d=>d.deviceId===S.outId);
+    case 6: return S.beepDone;
+    case 7: return S.clips.length>0;
+    case 8: return S.tested;
+    case 9: return S.appDone;
+  }
+}
+function wizardHTML(){
+  const ok = S.step===1 ? !!S.app : S.step<4 || S.step===8 || isDone(S.step);
+  const stepper = STEPS.map((t,i)=>{ const n=i+1, d=isDone(n); return `<button class="st ${d?'done':''} ${n===S.step?'on':''}" data-act="goto" data-step="${n}" title="Go to step ${n}: ${t}"><b>${d&&n!==S.step?'✓':n}</b><em>${t}</em></button>`; }).join('');
+  const body = [null,step1,step2,step3,step4,step5,step6,step7,step8,step9][S.step]();
+  return `
+  <div class="topbar"><div class="brand"><div class="logo"><i data-lucide="audio-lines"></i></div>AudioResponder <span style="color:var(--muted);font-weight:500">/ Setup</span></div></div>
+  <div class="stepper">${stepper}</div>
+  <div class="card">${body}
+    <div class="footer">
+      ${S.step>1?'<button class="btn" data-act="back"><i data-lucide="arrow-left"></i>Back</button>':'<span></span>'}
+      ${S.step<N?`<button class="btn btn-primary" data-act="next" ${ok?'':'disabled'}>Next<i data-lucide="arrow-right"></i></button>`
+               :`<button class="btn btn-primary" data-act="finish"><i data-lucide="layout-grid"></i>Open my soundboard</button>`}
+    </div>
+  </div>
+  <div class="skip"><button class="link" data-act="skip">Skip setup and go to the soundboard →</button></div>
+  ${footerHTML()}`;
+}
+const footerHTML = () => `<div class="foot">AudioResponder · ISC License · <a href="${LINKS.repo}" target="_blank" rel="noopener">GitHub</a> · <a href="${LINKS.site}" target="_blank" rel="noopener">rijwanul.com</a></div>`;
+
+/* ---------- dashboard ---------- */
+function padHTML(c, i, act){
+  const hue=(i*47+250)%360, key=i<9?String(i+1):i===9?'0':'';
+  return `<div class="pad" data-id="${c.id}" style="--h:${hue}">
+    <button class="pad-main" data-act="${act||'play'}" data-id="${c.id}">${key?`<kbd>${key}</kbd>`:''}<span class="eq"><i></i><i></i><i></i></span><span class="pad-name">${esc(c.name)}</span></button>
+    ${act==='testclip'?'':`<div class="pad-tools">
+      <button title="Rename" data-act="rename" data-id="${c.id}"><i data-lucide="pencil"></i></button>
+      <button title="Download" data-act="dl" data-id="${c.id}"><i data-lucide="download"></i></button>
+      <button title="Delete" data-act="del" data-id="${c.id}"><i data-lucide="trash-2"></i></button></div>`}
+  </div>`;
+}
+function dashHTML(){
+  const lbl = outLabel();
+  const status = lbl && S.outId ? `<span class="status ok"><i class="dot"></i><span>Sending to: ${esc(lbl)}</span></span>`
+                                : `<span class="status warn"><i class="dot"></i><span>No cable selected: plays on speakers</span></span>`;
+  const grid = S.clips.length
+    ? `<div class="grid">${S.clips.map((c,i)=>padHTML(c,i)).join('')}</div>`
+    : `<div class="empty"><div class="big"><i data-lucide="mic"></i></div><h3>No clips yet</h3><p>Record your first sound or add audio files.</p>
+        <div class="row" style="justify-content:center"><button class="btn btn-primary" data-act="rec-modal"><i data-lucide="mic"></i>Record a clip</button>
+        <label class="btn"><i data-lucide="upload"></i>Add files<input type="file" accept="audio/*,.zip" multiple hidden data-change="upload"></label></div></div>`;
+  const a = appInfo();
+  return `
+  <div class="topbar">
+    <div class="brand"><div class="logo"><i data-lucide="audio-lines"></i></div>AudioResponder</div>
+    <div class="row">${status}
+      <button class="btn icon-btn" data-act="settings" title="Settings"><i data-lucide="settings"></i></button>
+      <button class="btn icon-btn" data-act="rerun" title="Setup guide"><i data-lucide="circle-help"></i></button></div>
+  </div>
+  <div class="hero"><b>AudioResponder</b> plays your pre-recorded replies into your video call through a virtual microphone. Click a pad (or press <b>1–9</b>) and everyone in ${esc(S.app?a.name:'the call')} hears it. Your clips never leave this device.</div>
+  ${S.defOutCable ? defOutWarn().replace('margin-top:16px','') : ''}
+  <div class="toolbar">
+    <button class="btn btn-primary" data-act="rec-modal"><i data-lucide="mic"></i>Record</button>
+    <label class="btn"><i data-lucide="upload"></i>Import<input type="file" accept="audio/*,.zip" multiple hidden data-change="upload"></label>
+    <button class="btn" data-act="export"><i data-lucide="archive"></i>Export</button>
+    <span class="sp"></span>
+    <label class="switch"><input type="checkbox" data-change="monitor" ${S.monitor?'checked':''}>Hear it too</label>
+    <div class="vol"><i data-lucide="volume-2"></i><input type="range" min="0" max="1" step="0.05" value="${S.volume}" data-input="volume" aria-label="Volume"></div>
+    <button class="btn btn-danger" data-act="stop"><i data-lucide="square"></i>Stop all</button>
+  </div>
+  ${grid}
+  <div class="tip"><i data-lucide="keyboard" style="vertical-align:-3px"></i> Press <b>1–9</b> and <b>0</b> to play the first ten clips, <b>Esc</b> to stop. In ${esc(a.name)}: ${a.path}, choose <b>${esc(meetMicName())}</b>, and keep this tab open.</div>
+  ${footerHTML()}`;
+}
+function settingsHTML(){
+  const mics = realMics();
+  const speakers = S.outputs.filter(d=>!OUT_CABLE.test(d.label));
+  return `<h3>Settings</h3>
+  <div class="col">
+    <label class="field">Send clips to (the cable)
+      <select class="input" data-change="out-select"><option value="">System default (speakers)</option>
+        ${S.outputs.map(d=>`<option value="${esc(d.deviceId)}" ${d.deviceId===S.outId?'selected':''}>${esc(d.label)}</option>`).join('')}</select></label>
+    <label class="field">Hear them myself on
+      <select class="input" data-change="mon-select"><option value="" ${S.monId===''?'selected':''}>Automatic</option>
+        ${speakers.map(d=>`<option value="${esc(d.deviceId)}" ${d.deviceId===S.monId?'selected':''}>${esc(d.label)}</option>`).join('')}</select></label>
+    <label class="field">Microphone for recording
+      <select class="input" data-change="mic">${mics.length ? mics.map(d=>`<option value="${esc(d.deviceId)}" ${d.deviceId===pickMic()?'selected':''}>${esc(d.label)}</option>`).join('') : '<option value="">No microphone found</option>'}</select></label>
+    <label class="field">Meeting app
+      <select class="input" data-change="app-select">${Object.entries(APPS).map(([k,a])=>`<option value="${k}" ${S.app===k?'selected':''}>${a.name}</option>`).join('')}</select></label>
+    <div class="row"><button class="btn" data-act="rescan-modal"><i data-lucide="refresh-cw"></i>Rescan devices</button>
+      <button class="btn" data-act="beep-modal"><i data-lucide="bell-ring"></i>Test beep</button></div>
+    <hr style="border:none;border-top:1px solid var(--line);width:100%">
+    <div class="row"><button class="btn btn-danger" data-act="wipe"><i data-lucide="trash-2"></i>Delete all clips</button></div>
+  </div>
+  <div class="actions"><button class="btn btn-primary" data-act="close-modal-btn">Done</button></div>`;
+}
+
+/* ---------- render ---------- */
+function render(){
+  $('#app').innerHTML = S.view==='wizard' ? wizardHTML() : dashHTML();
+  $('#arrow').hidden = !(S.view==='wizard' && S.step===4 && S.waiting);
+  icons();
+}
+function gotoStep(n){ S.step = Math.min(N, Math.max(1, n)); S.maxStep = Math.max(S.maxStep, S.step); S.fixOpen = false; render(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+/* ---------- actions ---------- */
+const A = {
+  os(t){ S.os=t.dataset.os; render(); },
+  app(t){ S.app=t.dataset.app; ls.set('app',S.app); render(); },
+  copy(t){ copyText(t.dataset.txt); },
+  goto(t){ if (S.view!=='wizard'){ S.view='wizard'; } gotoStep(parseInt(t.dataset.step,10)); },
+  back(){ gotoStep(S.step-1); },
+  next(){ gotoStep(S.step+1); },
+  appdone(){ S.appDone=true; render(); },
+  skip(){ ls.set('setupDone','1'); S.view='dash'; render(); scanDevices(false).then(render).catch(()=>{}); },
+  finish(){ ls.set('setupDone','1'); S.view='dash'; render(); },
+  rerun(){ S.view='wizard'; S.step=1; S.maxStep=N; S.resBeep=null; S.resTry=null; S.fixOpen=false; render(); },
+  async allow(){
+    S.waiting=true; render();
+    try { await scanDevices(true); } catch(e){ S.perm=e.name||'error'; }
+    S.waiting=false;
+    if (S.perm==='granted'){ toast('Microphone access granted'); if (S.step===4){ S.step=5; S.maxStep=Math.max(S.maxStep,5); } }
+    render();
+  },
+  async rescan(){ S.fixOpen=true; try{ await scanDevices(false); if(!S.outputs.length) await scanDevices(true); }catch(e){} render(); toast('Found '+S.outputs.length+' output(s)'); },
+  async 'rescan-modal'(){ try{ await scanDevices(true); }catch(e){} openModal(settingsHTML()); render(); },
+  async beep(){
+    S.resBeep=null; const r = await runMeasure(()=>playBeep(), 1100, '#meter6');
+    S.resBeep=r; if (r.status==='ok') S.beepDone=true; render();
+  },
+  async 'beep-modal'(){ const ok = await playBeep(); if (ok) toast('Beep sent to '+(outLabel()||'your speakers')); },
+  skipcheck(){ if(S.step===6) S.beepDone=true; if(S.step===8) S.tested=true; render(); },
+  async testclip(t){
+    const c = S.clips.find(c=>String(c.id)===t.dataset.id); if(!c) return;
+    S.resTry=null;
+    const pk = await clipPeak(c);
+    if (pk !== null && pk < SILENT){ await playClip(c); S.resTry={status:'silentclip', name:c.name}; render(); return; }
+    const r = await runMeasure(()=>playClip(c), 2600, '#meter8');
+    S.resTry=r; if (r.status==='ok') S.tested=true; render();
+  },
+  async play(t){ const c=S.clips.find(c=>String(c.id)===t.dataset.id); if(c) playClip(c); },
+  stop(){ stopAll(); },
+  'rec-toggle'(){ recToggle(); },
+  'rec-save'(){ recSave(); },
+  'rec-redo'(){ recRedo(); },
+  'rec-modal'(){ openModal(`<h3>Record a clip</h3>${recorderHTML()}<div class="actions"><button class="btn" data-act="close-modal-btn">Close</button></div>`); },
+  settings(){ openModal(settingsHTML()); },
+  'close-modal'(t,e){ if (e.target===t) closeModal(); },
+  'close-modal-btn'(){ closeModal(); render(); },
+  export(){ exportZip(); },
+  dl(t){ const c=S.clips.find(c=>String(c.id)===t.dataset.id); if(c) saveBlob(c.blob, safeName(c.name)+'.'+extOf(c.blob)); },
+  del(t){
+    const c=S.clips.find(c=>String(c.id)===t.dataset.id); if(!c) return;
+    openModal(`<h3>Delete "${esc(c.name)}"?</h3><p class="hint">This can't be undone. Download it first if you want a copy.</p>
+      <div class="actions"><button class="btn" data-act="close-modal-btn">Cancel</button><button class="btn btn-primary" data-act="del-yes" data-id="${c.id}">Delete</button></div>`);
+  },
+  async 'del-yes'(t){ const c=S.clips.find(c=>String(c.id)===t.dataset.id); if(c) await removeClip(c.id); closeModal(); render(); },
+  rename(t){
+    const c=S.clips.find(c=>String(c.id)===t.dataset.id); if(!c) return;
+    openModal(`<h3>Rename clip</h3><input id="rn" class="input" style="width:100%" value="${esc(c.name)}">
+      <div class="actions"><button class="btn" data-act="close-modal-btn">Cancel</button><button class="btn btn-primary" data-act="rename-yes" data-id="${c.id}">Save</button></div>`);
+    setTimeout(()=>{ const i=$('#rn'); if(i){ i.focus(); i.select(); } },30);
+  },
+  async 'rename-yes'(t){
+    const c=S.clips.find(c=>String(c.id)===t.dataset.id); const v=($('#rn').value||'').trim();
+    if (c && v){ c.name=v; await updateClip(c); } closeModal(); render();
+  },
+  wipe(){
+    openModal(`<h3>Delete all clips?</h3><p class="hint">Every saved clip will be removed from this browser.</p>
+      <div class="actions"><button class="btn" data-act="close-modal-btn">Cancel</button><button class="btn btn-primary" data-act="wipe-yes">Delete all</button></div>`);
+  },
+  async 'wipe-yes'(){ for (const c of [...S.clips]) await removeClip(c.id); closeModal(); render(); toast('All clips deleted'); }
+};
+document.addEventListener('click', e=>{
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const f = A[t.dataset.act]; if (f) f(t, e);
+});
+const CH = {
+  out(t){ S.outId=t.value; ls.set('outId',S.outId); resetSinks(); render(); },
+  'out-select'(t){ S.outId=t.value; ls.set('outId',S.outId); resetSinks(); S.fixOpen=true; toast(S.outId?'Output set':'Output: system default'); if (S.view==='wizard' && !$('#modal-root').firstChild) render(); },
+  'mon-select'(t){ S.monId=t.value; ls.set('monId',S.monId); resetSinks(); S.fixOpen=true; toast('Speaker for monitoring updated'); },
+  'app-select'(t){ S.app=t.value; ls.set('app',S.app); },
+  mic(t){ S.micId=t.value; ls.set('micId',S.micId); },
+  monitor(t){ S.monitor=t.checked; ls.set('monitor',S.monitor?'1':'0'); },
+  async upload(t){ const n = await importFiles(t.files); t.value=''; if (n) afterClipAdded(); }
+};
+document.addEventListener('change', e=>{ const t=e.target.closest('[data-change]'); if(t && CH[t.dataset.change]) CH[t.dataset.change](t); });
+document.addEventListener('input', e=>{ const t=e.target.closest('[data-input="volume"]'); if(t) setVolume(parseFloat(t.value)); });
+document.addEventListener('keydown', e=>{
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ($('#modal-root').firstChild) { if (e.key==='Escape') closeModal(); return; }
+  if (e.key==='Escape'){ stopAll(); return; }
+  if (S.view!=='dash') return;
+  const idx = e.key==='0' ? 9 : parseInt(e.key,10)-1;
+  if (idx>=0 && idx<10 && S.clips[idx]){ e.preventDefault(); playClip(S.clips[idx]); }
+});
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', async ()=>{
+  try { await scanDevices(false); if (!$('#modal-root').firstChild && !(REC.mr && REC.mr.state==='recording')) render(); } catch(e){}
+});
+
+/* ---------- init ---------- */
+(async function init(){
+  await loadClips();
+  render();
+  try { await scanDevices(false); } catch(e){}
+  if (!(REC.mr && REC.mr.state==='recording')) render();
+})();
+</script>
+</body>
+</html>
