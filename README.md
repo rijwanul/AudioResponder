@@ -2,8 +2,7 @@
 
 # السلام عليكم ورحمة الله وبركاته
 
-**Assalamu Alaikum wa Rahmatullahi wa Barakatuh** 🌙
-*Bismillah, let's begin.*
+**Assalamu Alaikum** 🌙
 
 <img src="favicon.svg" width="84" alt="AudioResponder logo">
 
@@ -170,6 +169,6 @@ Licensed under the [ISC License](LICENSE).
 
 <div align="center">
 
-*Jazakumullahu khayran for using AudioResponder.* 🤲
+*Jazakumullahu khayran.* 🤲
 
 </div>
