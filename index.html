@@ -964,7 +964,7 @@ function dashHTML(){
     <span class="sp"></span>
     <label class="switch"><input type="checkbox" data-change="monitor" ${S.monitor?'checked':''}>Hear it too</label>
     <div class="vol"><i data-lucide="volume-2"></i><input type="range" min="0" max="1" step="0.05" value="${S.volume}" data-input="volume" aria-label="Volume"></div>
-    <button class="btn btn-danger" data-act="stop"><i data-lucide="square"></i>Stop all</button>
+    <button class="btn btn-danger" data-act="stop" title="Stops every clip that is playing right now and rewinds it (shortcut: Esc). Your live mic and the Power setting are not changed." aria-label="Stop all clips"><i data-lucide="square"></i>Stop all</button>
   </div>
   ${grid}
   <div class="tip"><i data-lucide="keyboard" style="vertical-align:-3px"></i> Press <b>1–9</b> and <b>0</b> to play the first ten clips, <b>Esc</b> to stop, <b>M</b> to unmute or mute your own voice, <b>P</b> for the power button (off = nothing goes into the cable, so you can test safely). <b>Unmute mic</b> sends your real microphone through the cable, so you can leave ${esc(a.name)} unmuted and never touch its settings: unmute here, speak, then mute here again. In ${esc(a.name)}: ${a.path}, choose <b>${esc(meetMicName())}</b>, and keep this tab open.</div>
