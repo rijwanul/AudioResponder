@@ -163,6 +163,22 @@ audio{width:100%;margin:8px 0}
 .switch input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .switch input:checked{background:var(--accent)}
 .switch input:checked::after{transform:translateX(18px)}
+.talk{position:relative;overflow:hidden}
+.talk.live{background:linear-gradient(135deg,#ef4444,#f97316);color:#fff;border-color:transparent;box-shadow:0 6px 18px rgba(239,68,68,.4)}
+.talk.live:hover{background:linear-gradient(135deg,#ef4444,#f97316);filter:brightness(1.07)}
+.talk .lvl{position:absolute;left:0;bottom:0;height:3px;width:0;background:#fff;opacity:.9;transition:width .05s linear}
+.talk{--lvl:0;box-shadow:0 0 0 calc(var(--lvl)*9px) rgba(239,68,68,.35)}
+.talk.live{box-shadow:0 6px 18px rgba(239,68,68,.4),0 0 0 calc(var(--lvl)*9px) rgba(239,68,68,.35)}
+.talk .lvl{height:5px}
+.pwr{border-radius:999px;padding:8px 16px 8px 10px}
+.pwr .knob{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--ok);color:#fff}
+.pwr .knob svg,.pwr .knob i{width:15px;height:15px}
+.pwr.off .knob{background:var(--muted)}
+.pwr.off{color:var(--muted)}
+.off-mode .pad{filter:grayscale(.9) brightness(.9);opacity:.8;box-shadow:none}
+.off-mode .status.ok{background:var(--surface-2);color:var(--muted)}
+.off-mode .talk.live{background:var(--surface-2);color:var(--muted);border-color:var(--line);box-shadow:0 0 0 calc(var(--lvl)*9px) rgba(120,125,150,.3)}
+.off-mode .talk.live .lvl{background:var(--muted)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
 .pad{--h:250;position:relative;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,hsl(var(--h) 78% 58%),hsl(calc(var(--h) + 35) 80% 48%));color:#fff;box-shadow:0 8px 22px hsl(var(--h) 70% 40% / .35);transition:transform .1s}
 .pad:hover{transform:translateY(-2px)}
@@ -285,7 +301,9 @@ const S = {
   clips: [],
   resBeep: null, beepDone: false,
   resTry: null, tested: false, appDone: false,
-  fixOpen: false
+  fixOpen: false,
+  live: false,
+  power: ls.get('power','1')==='1'
 };
 
 /* ---------- storage (IndexedDB) ---------- */
@@ -386,6 +404,19 @@ function meetMicName(){
 }
 const appInfo = () => APPS[S.app] || APPS.other;
 
+/* ---------- power (does anything reach the cable?) ---------- */
+const isSending = () => S.power || S.view!=='dash';
+function applyPower(){
+  const send = isSending();
+  audioEls.forEach(r=>{ r.el.muted = !send; });
+  if (LIVE.el) LIVE.el.muted = !send;
+}
+function setPower(on){
+  S.power = on; ls.set('power', on?'1':'0');
+  applyPower(); render();
+  toast(on ? 'Power on: sound goes into the cable again.' : 'Power off: nothing goes into the cable. You can still test and listen (turn on "Hear it too").');
+}
+
 /* ---------- playback ---------- */
 const audioEls = new Map(), urls = new Map();
 function urlFor(key, blob){ if(!urls.has(key)) urls.set(key, URL.createObjectURL(blob)); return urls.get(key); }
@@ -409,11 +440,11 @@ async function playSource(key, url){
     toast(e.name==='NotAllowedError' ? 'The browser blocked that output. Open Setup and allow microphone access again.' : 'Output error: '+e.message);
     return false;
   }
-  rec.el.volume = S.volume; rec.el.currentTime = 0;
+  rec.el.volume = S.volume; rec.el.currentTime = 0; rec.el.muted = !isSending();
   try { await rec.el.play(); } catch(e){ toast('Playback failed: '+e.message); return false; }
   if (S.monitor && want){
     const msink = monitorSink();
-    if (msink !== want){
+    if (msink !== want || !isSending()){
       if (!rec.mon) rec.mon = new Audio(url);
       try { if (rec.mon.setSinkId && rec.monSink !== msink){ await rec.mon.setSinkId(msink); rec.monSink = msink; } } catch(e){}
       rec.mon.volume = S.volume; rec.mon.currentTime = 0;
@@ -475,6 +506,71 @@ async function runMeasure(playFn, ms, barSel){
   if (ok===false) return {status:'error', msg:'playback failed'};
   return {status: peak>SILENT ? 'ok' : 'silent', peak, input: inp.label};
 }
+
+/* ---------- live mic (talk through the cable) ---------- */
+const LIVE = {stream:null, ctx:null, el:null, raf:0};
+async function startLive(){
+  if (S.live) return true;
+  if (!S.outId){ toast('Choose your virtual cable in Settings first. Without it your voice would play on your speakers.'); return false; }
+  const id = pickMic();
+  if (!id && S.defInCable){ toast('No real microphone found. Plug one in and press Rescan in Settings.'); return false; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio: Object.assign({echoCancellation:true, noiseSuppression:true, autoGainControl:true}, id ? {deviceId:{exact:id}} : {})});
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    try { await ctx.resume(); } catch(e){}
+    const src = ctx.createMediaStreamSource(stream), dst = ctx.createMediaStreamDestination(), an = ctx.createAnalyser();
+    an.fftSize = 1024; src.connect(an); src.connect(dst);
+    const el = new Audio(); el.srcObject = dst.stream;
+    if (!el.setSinkId) throw new Error('This browser cannot choose an output per tab. Use Chrome or Edge.');
+    await el.setSinkId(S.outId);
+    el.muted = !isSending();
+    await el.play();
+    Object.assign(LIVE, {stream, ctx, el});
+    S.live = true;
+    stream.getTracks().forEach(t=>{ t.onended = ()=>stopLive(); });
+    const buf = new Float32Array(an.fftSize);
+    const tick = () => {
+      an.getFloatTimeDomainData(buf); let m=0; for (let i=0;i<buf.length;i++){ const a=Math.abs(buf[i]); if (a>m) m=a; }
+      const b = $('#talk-lvl'); if (b) b.style.width = Math.min(100,m*300)+'%';
+      const tb = $('.talk'); if (tb) tb.style.setProperty('--lvl', Math.min(1,m*3).toFixed(2));
+      LIVE.raf = requestAnimationFrame(tick);
+    };
+    tick();
+    syncTalk();
+    return true;
+  } catch(e){
+    stream_cleanup();
+    toast(e.name==='NotAllowedError' ? 'Microphone is blocked. Allow it from the address bar and try again.' : 'Could not unmute: '+e.message);
+    return false;
+  }
+}
+function stream_cleanup(){
+  cancelAnimationFrame(LIVE.raf);
+  if (LIVE.el){ LIVE.el.pause(); LIVE.el.srcObject = null; }
+  if (LIVE.stream) LIVE.stream.getTracks().forEach(t=>{ t.onended=null; t.stop(); });
+  if (LIVE.ctx) LIVE.ctx.close().catch(()=>{});
+  Object.assign(LIVE, {stream:null, ctx:null, el:null, raf:0});
+}
+function stopLive(){
+  if (!S.live && !LIVE.stream) return;
+  stream_cleanup(); S.live = false; syncTalk();
+}
+async function restartLive(){ if (!S.live) return; stopLive(); await startLive(); }
+const toggleLive = () => S.live ? (stopLive(), Promise.resolve()) : startLive();
+function syncTalk(){
+  document.querySelectorAll('.talk').forEach(b=>{
+    b.classList.toggle('live', S.live);
+    b.setAttribute('aria-pressed', S.live ? 'true' : 'false');
+    const l = b.querySelector('.lbl'); if (l) l.textContent = micLabel();
+    const i = b.querySelector('svg, i'); if (i) i.outerHTML = `<i data-lucide="${S.live?'mic':'mic-off'}"></i>`;
+  });
+  const lv = $('#talk-lvl'); if (lv && !S.live) lv.style.width = '0%';
+  document.title = (S.live && S.power ? '🔴 LIVE · ' : '') + TITLE;
+  icons();
+}
+const TITLE = document.title;
+const micLabel = () => !S.live ? 'Unmute mic' : (S.power ? 'Mic live: click to mute' : 'Mic on (not sent): click to mute');
+const talkBtn = () => `<button class="btn talk ${S.live?'live':''}" data-act="talk" aria-pressed="${S.live}" title="Speak with your own voice through the cable (shortcut: M)"><i data-lucide="${S.live?'mic':'mic-off'}"></i><span class="lbl">${micLabel()}</span><span class="lvl" id="talk-lvl"></span></button>`;
 
 /* ---------- ZIP ---------- */
 const EXT = {'audio/webm':'webm','audio/ogg':'ogg','audio/mpeg':'mp3','audio/mp3':'mp3','audio/wav':'wav','audio/x-wav':'wav','audio/wave':'wav','audio/mp4':'m4a','audio/x-m4a':'m4a','audio/aac':'aac','audio/flac':'flac'};
@@ -793,7 +889,7 @@ function step9(){
     </ol>
     <figure style="margin:16px 0 0"><img src="docs/screenshots/12-meet-change-mic.png" alt="Google Meet: click the arrow next to the microphone button and choose CABLE Output" style="width:100%;max-width:560px;border-radius:12px;border:1px solid var(--line);display:block">
       <figcaption class="hint">${S.app==='meet'?'Example in Google Meet: click the <b>^</b> arrow next to the microphone button in the call bar and pick the cable.':'Example from Google Meet. '+esc(a.name)+' has a similar microphone menu, usually an arrow next to the mute button or in its audio settings.'}</figcaption></figure>
-    <div class="callout warn"><i data-lucide="mic-off"></i><div>Want to speak normally again? Switch the app's microphone back to your real microphone in the same menu.</div></div>
+    <div class="callout ok"><i data-lucide="mic"></i><div><b>Need to say something yourself?</b> You don't have to change ${esc(a.name)}'s settings. Click <b>Unmute mic</b> (or press <b>M</b>) on the soundboard, speak, then mute again. Your voice goes through the same cable.</div></div>
     ${S.clips.length?`<div class="grid" style="margin-top:16px">${S.clips.slice(0,6).map((c,i)=>padHTML(c,i,'play')).join('')}</div>`:''}
     <div class="row" style="margin-top:14px"><button class="btn ${S.appDone?'':'btn-primary'}" data-act="appdone"><i data-lucide="${S.appDone?'check':'circle-check'}"></i>${S.appDone?'Done':"I've set it in "+esc(a.name)}</button></div>
     <p class="hint">Menus can look slightly different between versions. If a clip sounds cut off, turn down noise suppression in the app.</p>`;
@@ -842,7 +938,7 @@ function padHTML(c, i, act){
 }
 function dashHTML(){
   const lbl = outLabel();
-  const status = lbl && S.outId ? `<span class="status ok"><i class="dot"></i><span>Sending to: ${esc(lbl)}</span></span>`
+  const status = !S.power ? `<span class="status warn"><i class="dot"></i><span>Power off: nothing goes to the cable</span></span>` : lbl && S.outId ? `<span class="status ok"><i class="dot"></i><span>Sending to: ${esc(lbl)}</span></span>`
                                 : `<span class="status warn"><i class="dot"></i><span>No cable selected: plays on speakers</span></span>`;
   const grid = S.clips.length
     ? `<div class="grid">${S.clips.map((c,i)=>padHTML(c,i)).join('')}</div>`
@@ -854,12 +950,14 @@ function dashHTML(){
   <div class="topbar">
     <div class="brand"><div class="logo"><i data-lucide="audio-lines"></i></div>AudioResponder</div>
     <div class="row">${status}
+      <button class="btn pwr ${S.power?'':'off'}" data-act="power" aria-pressed="${S.power}" title="Power: when off, nothing from AudioResponder goes into the cable (shortcut: P)"><span class="knob"><i data-lucide="power"></i></span>${S.power?'Power on':'Power off'}</button>
       <button class="btn icon-btn" data-act="settings" title="Settings"><i data-lucide="settings"></i></button>
       <button class="btn icon-btn" data-act="rerun" title="Setup guide"><i data-lucide="circle-help"></i></button></div>
   </div>
   <div class="hero"><b>AudioResponder</b> plays your pre-recorded replies into your video call through a virtual microphone. Click a pad (or press <b>1–9</b>) and everyone in ${esc(S.app?a.name:'the call')} hears it. Your clips never leave this device.</div>
   ${S.defOutCable ? defOutWarn().replace('margin-top:16px','') : ''}
   <div class="toolbar">
+    ${talkBtn()}
     <button class="btn btn-primary" data-act="rec-modal"><i data-lucide="mic"></i>Record</button>
     <label class="btn"><i data-lucide="upload"></i>Import<input type="file" accept="audio/*,.zip" multiple hidden data-change="upload"></label>
     <button class="btn" data-act="export"><i data-lucide="archive"></i>Export</button>
@@ -869,7 +967,7 @@ function dashHTML(){
     <button class="btn btn-danger" data-act="stop"><i data-lucide="square"></i>Stop all</button>
   </div>
   ${grid}
-  <div class="tip"><i data-lucide="keyboard" style="vertical-align:-3px"></i> Press <b>1–9</b> and <b>0</b> to play the first ten clips, <b>Esc</b> to stop. In ${esc(a.name)}: ${a.path}, choose <b>${esc(meetMicName())}</b>, and keep this tab open.</div>
+  <div class="tip"><i data-lucide="keyboard" style="vertical-align:-3px"></i> Press <b>1–9</b> and <b>0</b> to play the first ten clips, <b>Esc</b> to stop, <b>M</b> to unmute or mute your own voice, <b>P</b> for the power button (off = nothing goes into the cable, so you can test safely). <b>Unmute mic</b> sends your real microphone through the cable, so you can leave ${esc(a.name)} unmuted and never touch its settings: unmute here, speak, then mute here again. In ${esc(a.name)}: ${a.path}, choose <b>${esc(meetMicName())}</b>, and keep this tab open.</div>
   ${footerHTML()}`;
 }
 function settingsHTML(){
@@ -898,6 +996,8 @@ function settingsHTML(){
 /* ---------- render ---------- */
 function render(){
   $('#app').innerHTML = S.view==='wizard' ? wizardHTML() : dashHTML();
+  $('#app').classList.toggle('off-mode', S.view==='dash' && !S.power);
+  applyPower();
   $('#arrow').hidden = !(S.view==='wizard' && S.step===4 && S.waiting);
   icons();
 }
@@ -940,6 +1040,8 @@ const A = {
   },
   async play(t){ const c=S.clips.find(c=>String(c.id)===t.dataset.id); if(c) playClip(c); },
   stop(){ stopAll(); },
+  talk(){ toggleLive(); },
+  power(){ setPower(!S.power); },
   'rec-toggle'(){ recToggle(); },
   'rec-save'(){ recSave(); },
   'rec-redo'(){ recRedo(); },
@@ -976,11 +1078,11 @@ document.addEventListener('click', e=>{
   const f = A[t.dataset.act]; if (f) f(t, e);
 });
 const CH = {
-  out(t){ S.outId=t.value; ls.set('outId',S.outId); resetSinks(); render(); },
-  'out-select'(t){ S.outId=t.value; ls.set('outId',S.outId); resetSinks(); S.fixOpen=true; toast(S.outId?'Output set':'Output: system default'); if (S.view==='wizard' && !$('#modal-root').firstChild) render(); },
+  out(t){ S.outId=t.value; ls.set('outId',S.outId); resetSinks(); restartLive(); render(); },
+  'out-select'(t){ S.outId=t.value; ls.set('outId',S.outId); resetSinks(); S.fixOpen=true; restartLive(); toast(S.outId?'Output set':'Output: system default'); if (S.view==='wizard' && !$('#modal-root').firstChild) render(); },
   'mon-select'(t){ S.monId=t.value; ls.set('monId',S.monId); resetSinks(); S.fixOpen=true; toast('Speaker for monitoring updated'); },
   'app-select'(t){ S.app=t.value; ls.set('app',S.app); },
-  mic(t){ S.micId=t.value; ls.set('micId',S.micId); },
+  mic(t){ S.micId=t.value; ls.set('micId',S.micId); restartLive(); },
   monitor(t){ S.monitor=t.checked; ls.set('monitor',S.monitor?'1':'0'); },
   async upload(t){ const n = await importFiles(t.files); t.value=''; if (n) afterClipAdded(); }
 };
@@ -991,6 +1093,8 @@ document.addEventListener('keydown', e=>{
   if ($('#modal-root').firstChild) { if (e.key==='Escape') closeModal(); return; }
   if (e.key==='Escape'){ stopAll(); return; }
   if (S.view!=='dash') return;
+  if (e.key==='p' || e.key==='P'){ e.preventDefault(); setPower(!S.power); return; }
+  if (e.key==='m' || e.key==='M'){ e.preventDefault(); toggleLive(); return; }
   const idx = e.key==='0' ? 9 : parseInt(e.key,10)-1;
   if (idx>=0 && idx<10 && S.clips[idx]){ e.preventDefault(); playClip(S.clips[idx]); }
 });
