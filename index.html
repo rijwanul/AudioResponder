@@ -181,6 +181,12 @@ audio{width:100%;margin:8px 0}
 .off-mode .talk.live .lvl{background:var(--muted)}
 .btn.sharing{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 .off-mode .btn.sharing{background:var(--surface-2);color:var(--muted);border-color:var(--line)}
+.ytdock{position:fixed;right:16px;bottom:16px;width:min(340px,calc(100vw - 32px));z-index:50;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);overflow:hidden}
+.ytdock header{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;font-size:13px;font-weight:700}
+.ytdock header small{color:var(--muted);font-weight:500;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ytdock header button{width:28px;height:28px;border:none;border-radius:8px;background:var(--surface-2);cursor:pointer;display:grid;place-items:center}
+.ytdock .frame{aspect-ratio:16/9;background:#000}
+.ytdock iframe{width:100%;height:100%;border:0;display:block}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
 .pad{--h:250;position:relative;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,hsl(var(--h) 78% 58%),hsl(calc(var(--h) + 35) 80% 48%));color:#fff;box-shadow:0 8px 22px hsl(var(--h) 70% 40% / .35);transition:transform .1s}
 .pad:hover{transform:translateY(-2px)}
@@ -227,6 +233,7 @@ audio{width:100%;margin:8px 0}
   <i data-lucide="arrow-up-left"></i>
   <div class="bubble">Click <u>Allow while visiting the site</u> in the pop-up</div>
 </div>
+<div id="ytdock" class="ytdock" hidden></div>
 <div id="modal-root"></div>
 <div id="toast"></div>
 
@@ -630,17 +637,42 @@ async function startTab(){
     toast('Could not send tab audio: '+e.message); return false;
   }
 }
+function ytId(u){
+  try {
+    const x = new URL(u), h = x.hostname.replace(/^(www\.|m\.|music\.)/,'').toLowerCase();
+    let id = '';
+    if (h==='youtu.be') id = x.pathname.slice(1).split('/')[0];
+    else if (h==='youtube.com'){
+      if (x.pathname==='/watch') id = x.searchParams.get('v')||'';
+      else { const m = x.pathname.match(/^\/(shorts|embed|live)\/([\w-]{11})/); if (m) id = m[2]; }
+    }
+    return /^[\w-]{11}$/.test(id) ? id : '';
+  } catch(e){ return ''; }
+}
+function playYt(url){
+  const id = ytId(ytOk(url)); if (!id){ toast('Paste a full YouTube video link that starts with https://'); return false; }
+  const d = $('#ytdock');
+  d.innerHTML = `<header><i data-lucide="play-circle"></i>YouTube<small>Plays on your speakers, not into the cable</small><button data-act="yt-close" title="Close player" aria-label="Close player"><i data-lucide="x"></i></button></header>
+    <div class="frame"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="YouTube player" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+  d.hidden = false; icons(); return true;
+}
+function closeYt(){ const d=$('#ytdock'); d.innerHTML=''; d.hidden=true; }
 function ytModalHTML(){
-  return `<h3>Play YouTube audio</h3>
-  <p class="hint" style="margin-top:0">A web page can't pull sound out of a YouTube link directly, so this shares the audio of a browser tab (Chrome or Edge on a computer). It goes into the cable like your clips.</p>
-  ${S.power?'':'<div class="callout warn"><i data-lucide="power"></i><div>Power is off. Nothing will reach the cable until you turn it on.</div></div>'}
-  <ol class="steps" style="margin-top:14px">
-    <li><div>Paste a YouTube link and open it in a new tab. Pause it for now.
-      <div class="row" style="margin-top:8px"><input id="yt-url" class="input" style="flex:1" placeholder="https://www.youtube.com/watch?v=..."><button class="btn" data-act="yt-open"><i data-lucide="external-link"></i>Open</button></div></div></li>
-    <li><div>Come back here and press <b>Start sharing</b>. In the Chrome window choose the <b>YouTube tab</b> and tick <b>Also share tab audio</b>.</div></li>
-    <li><div>Press play on YouTube. Use <b>Power</b> and <b>Hear it too</b> as usual. To finish, press the button again here.</div></li>
-  </ol>
-  <div class="actions"><button class="btn" data-act="close-modal-btn">Close</button><button class="btn btn-primary" data-act="yt-start"><i data-lucide="cast"></i>Start sharing</button></div>`;
+  return `<h3>YouTube</h3>
+  <label class="field">YouTube link
+    <div class="row"><input id="yt-url" class="input" style="flex:1" placeholder="https://www.youtube.com/watch?v=..."><button class="btn btn-primary" data-act="yt-play"><i data-lucide="play"></i>Play</button></div></label>
+  <p class="hint">Play opens a small player in the corner of this page. Its sound comes out of your <b>speakers only</b>, never into the cable, so it is safe for testing during a call.</p>
+  <details class="fix"><summary><i data-lucide="cast"></i>Want the call to hear it? Share a tab's audio</summary>
+    <div class="col" style="margin-top:12px">
+      ${S.power?'':'<div class="callout warn" style="margin-top:0"><i data-lucide="power"></i><div>Power is off. Nothing will reach the cable until you turn it on.</div></div>'}
+      <ol class="steps">
+        <li><div>Press <b>Open in new tab</b>, then pause the video there.</div></li>
+        <li><div>Come back and press <b>Start sharing</b>. In Chrome, choose the YouTube tab and tick <b>Also share tab audio</b>.</div></li>
+        <li><div>Press play on YouTube. Use <b>Power</b> and <b>Hear it too</b> as usual. Press the toolbar button again to stop.</div></li>
+      </ol>
+      <div class="row"><button class="btn" data-act="yt-open"><i data-lucide="external-link"></i>Open in new tab</button><button class="btn btn-primary" data-act="yt-start"><i data-lucide="cast"></i>Start sharing</button></div>
+    </div></details>
+  <div class="actions"><button class="btn" data-act="close-modal-btn">Close</button></div>`;
 }
 
 /* ---------- ZIP ---------- */
@@ -1032,7 +1064,7 @@ function dashHTML(){
     <button class="btn btn-primary" data-act="rec-modal"><i data-lucide="mic"></i>Record</button>
     <label class="btn"><i data-lucide="upload"></i>Import<input type="file" accept="audio/*,.zip" multiple hidden data-change="upload"></label>
     <button class="btn" data-act="export"><i data-lucide="archive"></i>Export</button>
-    <button class="btn ${TAB.stream?'sharing':''}" data-act="yt" title="Play audio from a YouTube tab into the cable by sharing that tab's audio (Chrome or Edge)"><i data-lucide="cast"></i>${TAB.stream?'Sharing tab: click to stop':'YouTube audio'}</button>
+    <button class="btn ${TAB.stream?'sharing':''}" data-act="yt" title="Play a YouTube video in a small player, or send a YouTube tab's audio into the cable (Chrome or Edge)"><i data-lucide="cast"></i>${TAB.stream?'Sharing tab: click to stop':'YouTube'}</button>
     <span class="sp"></span>
     <label class="switch"><input type="checkbox" data-change="monitor" ${S.monitor?'checked':''}>Hear it too</label>
     <div class="vol"><i data-lucide="volume-2"></i><input type="range" min="0" max="1" step="0.05" value="${S.volume}" data-input="volume" aria-label="Volume"></div>
@@ -1115,6 +1147,8 @@ const A = {
   talk(){ toggleLive(); },
   power(){ setPower(!S.power); },
   yt(){ if (TAB.stream) stopTab(); else { openModal(ytModalHTML()); setTimeout(()=>{ const i=$('#yt-url'); if(i) i.focus(); },30); } },
+  'yt-play'(){ if (playYt($('#yt-url').value.trim())){ closeModal(); render(); } },
+  'yt-close'(){ closeYt(); },
   'yt-open'(){ const v=$('#yt-url').value.trim(), u=ytOk(v); if(!u){ toast('Paste a full YouTube link that starts with https://'); return; } window.open(u,'_blank','noopener'); },
   async 'yt-start'(){ if (await startTab()){ closeModal(); render(); toast('Sharing tab audio. Press play on YouTube.'); } },
   'rec-toggle'(){ recToggle(); },
