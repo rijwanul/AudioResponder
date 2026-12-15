@@ -181,12 +181,6 @@ audio{width:100%;margin:8px 0}
 .off-mode .talk.live .lvl{background:var(--muted)}
 .btn.sharing{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 .off-mode .btn.sharing{background:var(--surface-2);color:var(--muted);border-color:var(--line)}
-.ytdock{position:fixed;right:16px;bottom:16px;width:min(340px,calc(100vw - 32px));z-index:50;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);overflow:hidden}
-.ytdock header{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;font-size:13px;font-weight:700}
-.ytdock header small{color:var(--muted);font-weight:500;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ytdock header button{width:28px;height:28px;border:none;border-radius:8px;background:var(--surface-2);cursor:pointer;display:grid;place-items:center}
-.ytdock .frame{aspect-ratio:16/9;background:#000}
-.ytdock iframe{width:100%;height:100%;border:0;display:block}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
 .pad{--h:250;position:relative;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,hsl(var(--h) 78% 58%),hsl(calc(var(--h) + 35) 80% 48%));color:#fff;box-shadow:0 8px 22px hsl(var(--h) 70% 40% / .35);transition:transform .1s}
 .pad:hover{transform:translateY(-2px)}
@@ -233,7 +227,6 @@ audio{width:100%;margin:8px 0}
   <i data-lucide="arrow-up-left"></i>
   <div class="bubble">Click <u>Allow while visiting the site</u> in the pop-up</div>
 </div>
-<div id="ytdock" class="ytdock" hidden></div>
 <div id="modal-root"></div>
 <div id="toast"></div>
 
@@ -637,42 +630,64 @@ async function startTab(){
     toast('Could not send tab audio: '+e.message); return false;
   }
 }
-function ytId(u){
+/* Record a YouTube tab's audio and save it as an ordinary clip (nothing goes into the cable). */
+const YREC = {mr:null, stream:null, chunks:[], t0:0, timer:null, auto:0, name:''};
+const yRecording = () => !!(YREC.mr && YREC.mr.state==='recording');
+async function startYtRec(){
+  if (yRecording()) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){ toast('This browser cannot capture tab audio. Use Chrome or Edge on a computer.'); return; }
+  const nm = $('#yt-name'); YREC.name = ((nm && nm.value) || '').trim() || ('YouTube clip '+(S.clips.length+1));
+  let stream;
+  try { stream = await navigator.mediaDevices.getDisplayMedia({video:true, audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}, selfBrowserSurface:'exclude', systemAudio:'exclude'}); }
+  catch(e){ toast(e.name==='NotAllowedError' ? 'Sharing was cancelled.' : 'Could not share: '+e.message); return; }
+  if (!stream.getAudioTracks().length){ stream.getTracks().forEach(t=>t.stop()); toast('No audio was shared. Pick the YouTube tab and tick "Also share tab audio".'); return; }
   try {
-    const x = new URL(u), h = x.hostname.replace(/^(www\.|m\.|music\.)/,'').toLowerCase();
-    let id = '';
-    if (h==='youtu.be') id = x.pathname.slice(1).split('/')[0];
-    else if (h==='youtube.com'){
-      if (x.pathname==='/watch') id = x.searchParams.get('v')||'';
-      else { const m = x.pathname.match(/^\/(shorts|embed|live)\/([\w-]{11})/); if (m) id = m[2]; }
-    }
-    return /^[\w-]{11}$/.test(id) ? id : '';
-  } catch(e){ return ''; }
+    const mr = new MediaRecorder(new MediaStream(stream.getAudioTracks()));
+    YREC.mr = mr; YREC.stream = stream; YREC.chunks = []; YREC.t0 = Date.now();
+    mr.ondataavailable = e => { if (e.data.size) YREC.chunks.push(e.data); };
+    mr.onstop = async () => {
+      clearInterval(YREC.timer); clearTimeout(YREC.auto);
+      stream.getTracks().forEach(t=>{ t.onended=null; t.stop(); });
+      const blob = new Blob(YREC.chunks,{type:mr.mimeType||'audio/webm'}), name = YREC.name;
+      YREC.mr = null; YREC.stream = null; YREC.chunks = [];
+      $('#modal-root').innerHTML = '';
+      if (blob.size < 1500){ toast('Nothing was recorded.'); render(); return; }
+      await addClip(blob, name);
+      const pk = await blobPeak(blob);
+      toast(pk !== null && pk < SILENT ? 'Saved "'+name+'", but it is silent. Make sure the video was playing and tab audio was shared.' : 'Saved "'+name+'" as a clip');
+      afterClipAdded();
+    };
+    stream.getTracks().forEach(t=>{ t.onended = ()=>{ if (yRecording()) mr.stop(); }; });
+    mr.start(1000);
+    YREC.timer = setInterval(()=>{ const t=$('#yt-time'); if (t) t.textContent = fmtTime(Date.now()-YREC.t0); },250);
+    YREC.auto = setTimeout(()=>{ if (yRecording()) mr.stop(); }, 15*60*1000);
+    openModal(ytModalHTML());
+    toast('Recording. Switch to the YouTube tab and press play.');
+  } catch(e){
+    stream.getTracks().forEach(t=>t.stop()); YREC.mr = null; toast('Could not record: '+e.message);
+  }
 }
-function playYt(url){
-  const id = ytId(ytOk(url)); if (!id){ toast('Paste a full YouTube video link that starts with https://'); return false; }
-  const d = $('#ytdock');
-  d.innerHTML = `<header><i data-lucide="play-circle"></i>YouTube<small>Plays on your speakers, not into the cable</small><button data-act="yt-close" title="Close player" aria-label="Close player"><i data-lucide="x"></i></button></header>
-    <div class="frame"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="YouTube player" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
-  d.hidden = false; icons(); return true;
-}
-function closeYt(){ const d=$('#ytdock'); d.innerHTML=''; d.hidden=true; }
 function ytModalHTML(){
-  return `<h3>YouTube</h3>
-  <label class="field">YouTube link
-    <div class="row"><input id="yt-url" class="input" style="flex:1" placeholder="https://www.youtube.com/watch?v=..."><button class="btn btn-primary" data-act="yt-play"><i data-lucide="play"></i>Play</button></div></label>
-  <p class="hint">Play opens a small player in the corner of this page. Its sound comes out of your <b>speakers only</b>, never into the cable, so it is safe for testing during a call.</p>
-  <details class="fix"><summary><i data-lucide="cast"></i>Want the call to hear it? Share a tab's audio</summary>
+  if (yRecording()) return `<h3>Recording YouTube audio</h3>
+    <div class="rec-stage"><button class="rec-btn on" data-act="yt-rec-stop" aria-label="Stop and save"><i data-lucide="square"></i></button>
+      <div class="rec-info"><b id="yt-time">${fmtTime(Date.now()-YREC.t0)}</b><span class="hint" style="margin:0">Press play on the YouTube tab. When the part you want has finished, come back and press the red button. It is saved as "${esc(YREC.name)}". Nothing is sent into the cable.</span></div></div>
+    <div class="actions"><button class="btn btn-primary" data-act="yt-rec-stop"><i data-lucide="check"></i>Stop and save</button></div>`;
+  return `<h3>Add audio from YouTube</h3>
+  <p class="hint" style="margin-top:0">A web page can't download from YouTube, so this <b>records the sound of a YouTube tab</b> while it plays and saves it as a normal clip. The clip then works like any other pad. Only record audio you have the right to use. (Chrome or Edge on a computer.)</p>
+  <ol class="steps" style="margin-top:14px">
+    <li><div>Paste the link and open it in a new tab. Leave it paused.
+      <div class="row" style="margin-top:8px"><input id="yt-url" class="input" style="flex:1" placeholder="https://www.youtube.com/watch?v=..."><button class="btn" data-act="yt-open"><i data-lucide="external-link"></i>Open</button></div></div></li>
+    <li><div>Name the clip, then press <b>Start recording</b>. In Chrome choose the <b>YouTube tab</b> and tick <b>Also share tab audio</b>.
+      <input id="yt-name" class="input" style="width:100%;margin-top:8px" placeholder="Clip name" value="YouTube clip ${S.clips.length+1}"></div></li>
+    <li><div>Press play on YouTube. When the part you want is done, come back and press <b>Stop and save</b>. Trim it by stopping early.</div></li>
+  </ol>
+  <details class="fix"><summary><i data-lucide="cast"></i>Or play a YouTube tab live into the call</summary>
     <div class="col" style="margin-top:12px">
       ${S.power?'':'<div class="callout warn" style="margin-top:0"><i data-lucide="power"></i><div>Power is off. Nothing will reach the cable until you turn it on.</div></div>'}
-      <ol class="steps">
-        <li><div>Press <b>Open in new tab</b>, then pause the video there.</div></li>
-        <li><div>Come back and press <b>Start sharing</b>. In Chrome, choose the YouTube tab and tick <b>Also share tab audio</b>.</div></li>
-        <li><div>Press play on YouTube. Use <b>Power</b> and <b>Hear it too</b> as usual. Press the toolbar button again to stop.</div></li>
-      </ol>
-      <div class="row"><button class="btn" data-act="yt-open"><i data-lucide="external-link"></i>Open in new tab</button><button class="btn btn-primary" data-act="yt-start"><i data-lucide="cast"></i>Start sharing</button></div>
+      <p class="hint" style="margin:0">Shares the tab's audio straight into the cable instead of saving it. Press <b>Start sharing</b>, pick the YouTube tab with <b>Also share tab audio</b>, and press play there. Press the toolbar button again to stop.</p>
+      <div class="row"><button class="btn" data-act="yt-start"><i data-lucide="cast"></i>Start sharing</button></div>
     </div></details>
-  <div class="actions"><button class="btn" data-act="close-modal-btn">Close</button></div>`;
+  <div class="actions"><button class="btn" data-act="close-modal-btn">Close</button><button class="btn btn-primary" data-act="yt-rec"><i data-lucide="circle"></i>Start recording</button></div>`;
 }
 
 /* ---------- ZIP ---------- */
@@ -834,6 +849,7 @@ function openModal(html){ $('#modal-root').innerHTML = `<div class="scrim" data-
 function closeModal(){
   $('#modal-root').innerHTML='';
   if (REC.mr && REC.mr.state==='recording') REC.mr.stop();
+  if (yRecording()) YREC.mr.stop();
 }
 
 /* ---------- shared pieces ---------- */
@@ -1064,7 +1080,7 @@ function dashHTML(){
     <button class="btn btn-primary" data-act="rec-modal"><i data-lucide="mic"></i>Record</button>
     <label class="btn"><i data-lucide="upload"></i>Import<input type="file" accept="audio/*,.zip" multiple hidden data-change="upload"></label>
     <button class="btn" data-act="export"><i data-lucide="archive"></i>Export</button>
-    <button class="btn ${TAB.stream?'sharing':''}" data-act="yt" title="Play a YouTube video in a small player, or send a YouTube tab's audio into the cable (Chrome or Edge)"><i data-lucide="cast"></i>${TAB.stream?'Sharing tab: click to stop':'YouTube'}</button>
+    <button class="btn ${TAB.stream?'sharing':''}" data-act="yt" title="Play audio from a YouTube tab into the cable by sharing that tab's audio (Chrome or Edge)"><i data-lucide="cast"></i>${TAB.stream?'Sharing tab: click to stop':'YouTube audio'}</button>
     <span class="sp"></span>
     <label class="switch"><input type="checkbox" data-change="monitor" ${S.monitor?'checked':''}>Hear it too</label>
     <div class="vol"><i data-lucide="volume-2"></i><input type="range" min="0" max="1" step="0.05" value="${S.volume}" data-input="volume" aria-label="Volume"></div>
@@ -1147,8 +1163,8 @@ const A = {
   talk(){ toggleLive(); },
   power(){ setPower(!S.power); },
   yt(){ if (TAB.stream) stopTab(); else { openModal(ytModalHTML()); setTimeout(()=>{ const i=$('#yt-url'); if(i) i.focus(); },30); } },
-  'yt-play'(){ if (playYt($('#yt-url').value.trim())){ closeModal(); render(); } },
-  'yt-close'(){ closeYt(); },
+  'yt-rec'(){ startYtRec(); },
+  'yt-rec-stop'(){ if (yRecording()) YREC.mr.stop(); },
   'yt-open'(){ const v=$('#yt-url').value.trim(), u=ytOk(v); if(!u){ toast('Paste a full YouTube link that starts with https://'); return; } window.open(u,'_blank','noopener'); },
   async 'yt-start'(){ if (await startTab()){ closeModal(); render(); toast('Sharing tab audio. Press play on YouTube.'); } },
   'rec-toggle'(){ recToggle(); },
