@@ -179,6 +179,8 @@ audio{width:100%;margin:8px 0}
 .off-mode .status.ok{background:var(--surface-2);color:var(--muted)}
 .off-mode .talk.live{background:var(--surface-2);color:var(--muted);border-color:var(--line);box-shadow:0 0 0 calc(var(--lvl)*9px) rgba(120,125,150,.3)}
 .off-mode .talk.live .lvl{background:var(--muted)}
+.btn.sharing{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.off-mode .btn.sharing{background:var(--surface-2);color:var(--muted);border-color:var(--line)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
 .pad{--h:250;position:relative;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,hsl(var(--h) 78% 58%),hsl(calc(var(--h) + 35) 80% 48%));color:#fff;box-shadow:0 8px 22px hsl(var(--h) 70% 40% / .35);transition:transform .1s}
 .pad:hover{transform:translateY(-2px)}
@@ -410,6 +412,7 @@ function applyPower(){
   const send = isSending();
   audioEls.forEach(r=>{ r.el.muted = !send; });
   if (LIVE.el) LIVE.el.muted = !send;
+  if (TAB.cel) TAB.cel.muted = !send;
 }
 function setPower(on){
   S.power = on; ls.set('power', on?'1':'0');
@@ -425,7 +428,7 @@ function markPlaying(key, on){
   const p = document.querySelector('.pad[data-id="'+key.slice(1)+'"]'); if (p) p.classList.toggle('playing', on);
 }
 function hook(el, key){ el.onplay=()=>markPlaying(key,true); el.onended=()=>markPlaying(key,false); el.onpause=()=>markPlaying(key,false); }
-function resetSinks(){ audioEls.forEach(r=>{ r.sink=null; r.monSink=null; }); }
+function resetSinks(){ audioEls.forEach(r=>{ r.sink=null; r.monSink=null; }); rerouteTab(); }
 async function playSource(key, url){
   let rec = audioEls.get(key);
   if (!rec){ rec = {el:new Audio(url), sink:null, mon:null, monSink:null}; rec.el.preload='auto'; hook(rec.el,key); audioEls.set(key,rec); }
@@ -461,7 +464,7 @@ async function playClip(c){
   return playSource('c'+c.id, urlFor('c'+c.id, c.blob));
 }
 function stopAll(){ audioEls.forEach(r=>{ r.el.pause(); r.el.currentTime=0; if(r.mon){ r.mon.pause(); r.mon.currentTime=0; } }); }
-function setVolume(v){ S.volume=v; ls.set('volume',String(v)); audioEls.forEach(r=>{ r.el.volume=v; if(r.mon) r.mon.volume=v; }); }
+function setVolume(v){ S.volume=v; ls.set('volume',String(v)); if (TAB.gain) TAB.gain.gain.value=v; audioEls.forEach(r=>{ r.el.volume=v; if(r.mon) r.mon.volume=v; }); }
 
 function beepBlob(){
   const sr=22050, n=Math.floor(sr*0.7), buf=new ArrayBuffer(44+n*2), v=new DataView(buf);
@@ -571,6 +574,74 @@ function syncTalk(){
 const TITLE = document.title;
 const micLabel = () => !S.live ? 'Unmute mic' : (S.power ? 'Mic live: click to mute' : 'Mic on (not sent): click to mute');
 const talkBtn = () => `<button class="btn talk ${S.live?'live':''}" data-act="talk" aria-pressed="${S.live}" title="Speak with your own voice through the cable (shortcut: M)"><i data-lucide="${S.live?'mic':'mic-off'}"></i><span class="lbl">${micLabel()}</span><span class="lvl" id="talk-lvl"></span></button>`;
+
+/* ---------- YouTube / tab audio (share a tab's sound into the cable) ---------- */
+const TAB = {stream:null, ctx:null, cel:null, mel:null, gain:null};
+const ytOk = u => { try { const x=new URL(u); return x.protocol==='https:' && /^(www\.|m\.|music\.)?(youtube\.com|youtu\.be)$/i.test(x.hostname) ? x.href : ''; } catch(e){ return ''; } };
+function syncTabMonitor(){
+  if (!TAB.mel) return;
+  const ms = monitorSink();
+  TAB.mel.muted = !S.monitor || (!!S.outId && ms===S.outId);
+}
+async function rerouteTab(){
+  if (!TAB.cel) return;
+  try { await TAB.cel.setSinkId(S.outId); await TAB.mel.setSinkId(monitorSink()); } catch(e){}
+  syncTabMonitor();
+}
+function tabCleanup(){
+  if (TAB.cel){ TAB.cel.pause(); TAB.cel.srcObject=null; }
+  if (TAB.mel){ TAB.mel.pause(); TAB.mel.srcObject=null; }
+  if (TAB.stream) TAB.stream.getTracks().forEach(t=>{ t.onended=null; t.stop(); });
+  if (TAB.ctx) TAB.ctx.close().catch(()=>{});
+  Object.assign(TAB, {stream:null, ctx:null, cel:null, mel:null, gain:null});
+}
+function stopTab(){
+  if (!TAB.stream) return;
+  tabCleanup(); toast('Stopped sharing tab audio'); if (S.view==='dash' && !$('#modal-root').firstChild) render();
+}
+async function startTab(){
+  if (TAB.stream) return true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){ toast('This browser cannot share tab audio. Use Chrome or Edge on a computer.'); return false; }
+  if (!S.outId){ toast('Choose your virtual cable in Settings first.'); return false; }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({video:true, audio:{suppressLocalAudioPlayback:true, echoCancellation:false, noiseSuppression:false, autoGainControl:false}, selfBrowserSurface:'exclude', systemAudio:'exclude'});
+  } catch(e){ toast(e.name==='NotAllowedError' ? 'Sharing was cancelled.' : 'Could not share: '+e.message); return false; }
+  if (!stream.getAudioTracks().length){ stream.getTracks().forEach(t=>t.stop()); toast('No audio was shared. Pick the YouTube tab and tick "Also share tab audio".'); return false; }
+  try {
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    try { await ctx.resume(); } catch(e){}
+    const src = ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks())), gain = ctx.createGain();
+    gain.gain.value = S.volume;
+    const dc = ctx.createMediaStreamDestination(), dm = ctx.createMediaStreamDestination();
+    src.connect(gain); gain.connect(dc); gain.connect(dm);
+    const cel = new Audio(), mel = new Audio();
+    cel.srcObject = dc.stream; mel.srcObject = dm.stream;
+    if (!cel.setSinkId) throw new Error('This browser cannot choose an output per tab. Use Chrome or Edge.');
+    await cel.setSinkId(S.outId); await mel.setSinkId(monitorSink());
+    cel.muted = !isSending();
+    Object.assign(TAB, {stream, ctx, cel, mel, gain});
+    syncTabMonitor();
+    await cel.play(); await mel.play();
+    stream.getTracks().forEach(t=>{ t.onended = ()=>stopTab(); });
+    return true;
+  } catch(e){
+    tabCleanup(); stream.getTracks().forEach(t=>t.stop());
+    toast('Could not send tab audio: '+e.message); return false;
+  }
+}
+function ytModalHTML(){
+  return `<h3>Play YouTube audio</h3>
+  <p class="hint" style="margin-top:0">A web page can't pull sound out of a YouTube link directly, so this shares the audio of a browser tab (Chrome or Edge on a computer). It goes into the cable like your clips.</p>
+  ${S.power?'':'<div class="callout warn"><i data-lucide="power"></i><div>Power is off. Nothing will reach the cable until you turn it on.</div></div>'}
+  <ol class="steps" style="margin-top:14px">
+    <li><div>Paste a YouTube link and open it in a new tab. Pause it for now.
+      <div class="row" style="margin-top:8px"><input id="yt-url" class="input" style="flex:1" placeholder="https://www.youtube.com/watch?v=..."><button class="btn" data-act="yt-open"><i data-lucide="external-link"></i>Open</button></div></div></li>
+    <li><div>Come back here and press <b>Start sharing</b>. In the Chrome window choose the <b>YouTube tab</b> and tick <b>Also share tab audio</b>.</div></li>
+    <li><div>Press play on YouTube. Use <b>Power</b> and <b>Hear it too</b> as usual. To finish, press the button again here.</div></li>
+  </ol>
+  <div class="actions"><button class="btn" data-act="close-modal-btn">Close</button><button class="btn btn-primary" data-act="yt-start"><i data-lucide="cast"></i>Start sharing</button></div>`;
+}
 
 /* ---------- ZIP ---------- */
 const EXT = {'audio/webm':'webm','audio/ogg':'ogg','audio/mpeg':'mp3','audio/mp3':'mp3','audio/wav':'wav','audio/x-wav':'wav','audio/wave':'wav','audio/mp4':'m4a','audio/x-m4a':'m4a','audio/aac':'aac','audio/flac':'flac'};
@@ -961,6 +1032,7 @@ function dashHTML(){
     <button class="btn btn-primary" data-act="rec-modal"><i data-lucide="mic"></i>Record</button>
     <label class="btn"><i data-lucide="upload"></i>Import<input type="file" accept="audio/*,.zip" multiple hidden data-change="upload"></label>
     <button class="btn" data-act="export"><i data-lucide="archive"></i>Export</button>
+    <button class="btn ${TAB.stream?'sharing':''}" data-act="yt" title="Play audio from a YouTube tab into the cable by sharing that tab's audio (Chrome or Edge)"><i data-lucide="cast"></i>${TAB.stream?'Sharing tab: click to stop':'YouTube audio'}</button>
     <span class="sp"></span>
     <label class="switch"><input type="checkbox" data-change="monitor" ${S.monitor?'checked':''}>Hear it too</label>
     <div class="vol"><i data-lucide="volume-2"></i><input type="range" min="0" max="1" step="0.05" value="${S.volume}" data-input="volume" aria-label="Volume"></div>
@@ -1042,6 +1114,9 @@ const A = {
   stop(){ stopAll(); },
   talk(){ toggleLive(); },
   power(){ setPower(!S.power); },
+  yt(){ if (TAB.stream) stopTab(); else { openModal(ytModalHTML()); setTimeout(()=>{ const i=$('#yt-url'); if(i) i.focus(); },30); } },
+  'yt-open'(){ const v=$('#yt-url').value.trim(), u=ytOk(v); if(!u){ toast('Paste a full YouTube link that starts with https://'); return; } window.open(u,'_blank','noopener'); },
+  async 'yt-start'(){ if (await startTab()){ closeModal(); render(); toast('Sharing tab audio. Press play on YouTube.'); } },
   'rec-toggle'(){ recToggle(); },
   'rec-save'(){ recSave(); },
   'rec-redo'(){ recRedo(); },
@@ -1083,7 +1158,7 @@ const CH = {
   'mon-select'(t){ S.monId=t.value; ls.set('monId',S.monId); resetSinks(); S.fixOpen=true; toast('Speaker for monitoring updated'); },
   'app-select'(t){ S.app=t.value; ls.set('app',S.app); },
   mic(t){ S.micId=t.value; ls.set('micId',S.micId); restartLive(); },
-  monitor(t){ S.monitor=t.checked; ls.set('monitor',S.monitor?'1':'0'); },
+  monitor(t){ S.monitor=t.checked; ls.set('monitor',S.monitor?'1':'0'); syncTabMonitor(); },
   async upload(t){ const n = await importFiles(t.files); t.value=''; if (n) afterClipAdded(); }
 };
 document.addEventListener('change', e=>{ const t=e.target.closest('[data-change]'); if(t && CH[t.dataset.change]) CH[t.dataset.change](t); });
