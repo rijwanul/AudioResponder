@@ -181,6 +181,12 @@ audio{width:100%;margin:8px 0}
 .off-mode .talk.live .lvl{background:var(--muted)}
 .btn.sharing{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 .off-mode .btn.sharing{background:var(--surface-2);color:var(--muted);border-color:var(--line)}
+.ytdock{position:fixed;right:16px;bottom:16px;width:min(340px,calc(100vw - 32px));z-index:50;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);overflow:hidden}
+.ytdock header{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;font-size:13px;font-weight:700}
+.ytdock header small{color:var(--muted);font-weight:500;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ytdock header button{width:28px;height:28px;border:none;border-radius:8px;background:var(--surface-2);cursor:pointer;display:grid;place-items:center}
+.ytdock .frame{aspect-ratio:16/9;background:#000}
+.ytdock iframe{width:100%;height:100%;border:0;display:block}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
 .pad{--h:250;position:relative;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,hsl(var(--h) 78% 58%),hsl(calc(var(--h) + 35) 80% 48%));color:#fff;box-shadow:0 8px 22px hsl(var(--h) 70% 40% / .35);transition:transform .1s}
 .pad:hover{transform:translateY(-2px)}
@@ -227,6 +233,7 @@ audio{width:100%;margin:8px 0}
   <i data-lucide="arrow-up-left"></i>
   <div class="bubble">Click <u>Allow while visiting the site</u> in the pop-up</div>
 </div>
+<div id="ytdock" class="ytdock" hidden></div>
 <div id="modal-root"></div>
 <div id="toast"></div>
 
@@ -326,8 +333,8 @@ async function loadClips(){
   try { S.clips = (await tx('readonly', s=>s.getAll())) || []; }
   catch(e){ dbOk = false; S.clips = []; }
 }
-async function addClip(blob, name){
-  const rec = {name, blob, created: Date.now()};
+async function addClip(blob, name, extra){
+  const rec = Object.assign({name, blob, created: Date.now()}, extra||{});
   if (dbOk){ try { rec.id = await tx('readwrite', s=>s.add(rec)); } catch(e){ dbOk=false; } }
   if (!dbOk){ rec.id = 'm'+(memId++); toast('Storage is unavailable here: clips will be lost when you close the page.'); }
   S.clips.push(rec); return rec;
@@ -457,13 +464,14 @@ async function playSource(key, url){
   return true;
 }
 async function playClip(c){
+  if (c.yt) return playYtId(c.yt);
   if (!S.outId) toast('No output chosen: playing on your speakers. Pick your cable in Settings.');
   clipPeak(c).then(pk=>{
     if (pk !== null && pk < SILENT && !c._warned){ c._warned = true; toast('"'+c.name+'" is silent. It was probably recorded with the wrong microphone. Please record it again.'); }
   });
   return playSource('c'+c.id, urlFor('c'+c.id, c.blob));
 }
-function stopAll(){ audioEls.forEach(r=>{ r.el.pause(); r.el.currentTime=0; if(r.mon){ r.mon.pause(); r.mon.currentTime=0; } }); }
+function stopAll(){ closeYt(); audioEls.forEach(r=>{ r.el.pause(); r.el.currentTime=0; if(r.mon){ r.mon.pause(); r.mon.currentTime=0; } }); }
 function setVolume(v){ S.volume=v; ls.set('volume',String(v)); if (TAB.gain) TAB.gain.gain.value=v; audioEls.forEach(r=>{ r.el.volume=v; if(r.mon) r.mon.volume=v; }); }
 
 function beepBlob(){
@@ -630,64 +638,52 @@ async function startTab(){
     toast('Could not send tab audio: '+e.message); return false;
   }
 }
-/* Record a YouTube tab's audio and save it as an ordinary clip (nothing goes into the cable). */
-const YREC = {mr:null, stream:null, chunks:[], t0:0, timer:null, auto:0, name:''};
-const yRecording = () => !!(YREC.mr && YREC.mr.state==='recording');
-async function startYtRec(){
-  if (yRecording()) return;
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){ toast('This browser cannot capture tab audio. Use Chrome or Edge on a computer.'); return; }
-  const nm = $('#yt-name'); YREC.name = ((nm && nm.value) || '').trim() || ('YouTube clip '+(S.clips.length+1));
-  let stream;
-  try { stream = await navigator.mediaDevices.getDisplayMedia({video:true, audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}, selfBrowserSurface:'exclude', systemAudio:'exclude'}); }
-  catch(e){ toast(e.name==='NotAllowedError' ? 'Sharing was cancelled.' : 'Could not share: '+e.message); return; }
-  if (!stream.getAudioTracks().length){ stream.getTracks().forEach(t=>t.stop()); toast('No audio was shared. Pick the YouTube tab and tick "Also share tab audio".'); return; }
+function ytId(u){
   try {
-    const mr = new MediaRecorder(new MediaStream(stream.getAudioTracks()));
-    YREC.mr = mr; YREC.stream = stream; YREC.chunks = []; YREC.t0 = Date.now();
-    mr.ondataavailable = e => { if (e.data.size) YREC.chunks.push(e.data); };
-    mr.onstop = async () => {
-      clearInterval(YREC.timer); clearTimeout(YREC.auto);
-      stream.getTracks().forEach(t=>{ t.onended=null; t.stop(); });
-      const blob = new Blob(YREC.chunks,{type:mr.mimeType||'audio/webm'}), name = YREC.name;
-      YREC.mr = null; YREC.stream = null; YREC.chunks = [];
-      $('#modal-root').innerHTML = '';
-      if (blob.size < 1500){ toast('Nothing was recorded.'); render(); return; }
-      await addClip(blob, name);
-      const pk = await blobPeak(blob);
-      toast(pk !== null && pk < SILENT ? 'Saved "'+name+'", but it is silent. Make sure the video was playing and tab audio was shared.' : 'Saved "'+name+'" as a clip');
-      afterClipAdded();
-    };
-    stream.getTracks().forEach(t=>{ t.onended = ()=>{ if (yRecording()) mr.stop(); }; });
-    mr.start(1000);
-    YREC.timer = setInterval(()=>{ const t=$('#yt-time'); if (t) t.textContent = fmtTime(Date.now()-YREC.t0); },250);
-    YREC.auto = setTimeout(()=>{ if (yRecording()) mr.stop(); }, 15*60*1000);
-    openModal(ytModalHTML());
-    toast('Recording. Switch to the YouTube tab and press play.');
-  } catch(e){
-    stream.getTracks().forEach(t=>t.stop()); YREC.mr = null; toast('Could not record: '+e.message);
-  }
+    const x = new URL(u), h = x.hostname.replace(/^(www\.|m\.|music\.)/,'').toLowerCase();
+    let id = '';
+    if (h==='youtu.be') id = x.pathname.slice(1).split('/')[0];
+    else if (h==='youtube.com'){
+      if (x.pathname==='/watch') id = x.searchParams.get('v')||'';
+      else { const m = x.pathname.match(/^\/(shorts|embed|live)\/([\w-]{11})/); if (m) id = m[2]; }
+    }
+    return /^[\w-]{11}$/.test(id) ? id : '';
+  } catch(e){ return ''; }
+}
+function playYt(url){
+  const id = ytId(ytOk(url)); if (!id){ toast('Paste a full YouTube video link that starts with https://'); return false; }
+  const d = $('#ytdock');
+  d.innerHTML = `<header><i data-lucide="play-circle"></i>YouTube<small>Plays on your speakers, not into the cable</small><button data-act="yt-close" title="Close player" aria-label="Close player"><i data-lucide="x"></i></button></header>
+    <div class="frame"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="YouTube player" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+  d.hidden = false; icons(); return true;
+}
+function closeYt(){ const d=$('#ytdock'); d.innerHTML=''; d.hidden=true; }
+const playYtId = id => playYt('https://www.youtube.com/watch?v='+id);
+async function saveYtPad(){
+  const id = ytId(ytOk(($('#yt-url').value||'').trim())); if (!id){ toast('Paste a full YouTube video link that starts with https://'); return; }
+  const name = (($('#yt-name').value||'').trim()) || ('YouTube video '+(S.clips.length+1));
+  await addClip(null, name, {yt:id}); toast('Saved "'+name+'" as a pad');
+  afterClipAdded();
 }
 function ytModalHTML(){
-  if (yRecording()) return `<h3>Recording YouTube audio</h3>
-    <div class="rec-stage"><button class="rec-btn on" data-act="yt-rec-stop" aria-label="Stop and save"><i data-lucide="square"></i></button>
-      <div class="rec-info"><b id="yt-time">${fmtTime(Date.now()-YREC.t0)}</b><span class="hint" style="margin:0">Press play on the YouTube tab. When the part you want has finished, come back and press the red button. It is saved as "${esc(YREC.name)}". Nothing is sent into the cable.</span></div></div>
-    <div class="actions"><button class="btn btn-primary" data-act="yt-rec-stop"><i data-lucide="check"></i>Stop and save</button></div>`;
-  return `<h3>Add audio from YouTube</h3>
-  <p class="hint" style="margin-top:0">A web page can't download from YouTube, so this <b>records the sound of a YouTube tab</b> while it plays and saves it as a normal clip. The clip then works like any other pad. Only record audio you have the right to use. (Chrome or Edge on a computer.)</p>
-  <ol class="steps" style="margin-top:14px">
-    <li><div>Paste the link and open it in a new tab. Leave it paused.
-      <div class="row" style="margin-top:8px"><input id="yt-url" class="input" style="flex:1" placeholder="https://www.youtube.com/watch?v=..."><button class="btn" data-act="yt-open"><i data-lucide="external-link"></i>Open</button></div></div></li>
-    <li><div>Name the clip, then press <b>Start recording</b>. In Chrome choose the <b>YouTube tab</b> and tick <b>Also share tab audio</b>.
-      <input id="yt-name" class="input" style="width:100%;margin-top:8px" placeholder="Clip name" value="YouTube clip ${S.clips.length+1}"></div></li>
-    <li><div>Press play on YouTube. When the part you want is done, come back and press <b>Stop and save</b>. Trim it by stopping early.</div></li>
-  </ol>
-  <details class="fix"><summary><i data-lucide="cast"></i>Or play a YouTube tab live into the call</summary>
+  return `<h3>YouTube</h3>
+  <label class="field">YouTube link
+    <input id="yt-url" class="input" placeholder="https://www.youtube.com/watch?v=..."></label>
+  <label class="field" style="margin-top:10px">Pad name (optional)
+    <input id="yt-name" class="input" placeholder="YouTube video ${S.clips.length+1}"></label>
+  <div class="row" style="margin-top:12px"><button class="btn btn-primary" data-act="yt-save"><i data-lucide="plus"></i>Save as pad</button><button class="btn" data-act="yt-play"><i data-lucide="play"></i>Play now</button></div>
+  <p class="hint">A saved YouTube pad sits with your other clips. Clicking it (or its number key) plays the video in a small player in the corner of this page. Its sound comes out of your <b>speakers only</b>, never into the cable.</p>
+  <details class="fix"><summary><i data-lucide="cast"></i>Want the call to hear it? Share a tab's audio</summary>
     <div class="col" style="margin-top:12px">
       ${S.power?'':'<div class="callout warn" style="margin-top:0"><i data-lucide="power"></i><div>Power is off. Nothing will reach the cable until you turn it on.</div></div>'}
-      <p class="hint" style="margin:0">Shares the tab's audio straight into the cable instead of saving it. Press <b>Start sharing</b>, pick the YouTube tab with <b>Also share tab audio</b>, and press play there. Press the toolbar button again to stop.</p>
-      <div class="row"><button class="btn" data-act="yt-start"><i data-lucide="cast"></i>Start sharing</button></div>
+      <ol class="steps">
+        <li><div>Press <b>Open in new tab</b>, then pause the video there.</div></li>
+        <li><div>Come back and press <b>Start sharing</b>. In Chrome, choose the YouTube tab and tick <b>Also share tab audio</b>.</div></li>
+        <li><div>Press play on YouTube. Use <b>Power</b> and <b>Hear it too</b> as usual. Press the toolbar button again to stop.</div></li>
+      </ol>
+      <div class="row"><button class="btn" data-act="yt-open"><i data-lucide="external-link"></i>Open in new tab</button><button class="btn btn-primary" data-act="yt-start"><i data-lucide="cast"></i>Start sharing</button></div>
     </div></details>
-  <div class="actions"><button class="btn" data-act="close-modal-btn">Close</button><button class="btn btn-primary" data-act="yt-rec"><i data-lucide="circle"></i>Start recording</button></div>`;
+  <div class="actions"><button class="btn" data-act="close-modal-btn">Close</button></div>`;
 }
 
 /* ---------- ZIP ---------- */
@@ -741,13 +737,14 @@ function saveBlob(blob, filename){
   a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 async function exportZip(){
-  if (!S.clips.length){ toast('No clips to export yet.'); return; }
+  const list = S.clips.filter(c=>c.blob), skipped = S.clips.length-list.length;
+  if (!list.length){ toast(skipped ? 'YouTube pads are links, so there is nothing to export.' : 'No clips to export yet.'); return; }
   const used={}, files=[];
-  for (const c of S.clips){
+  for (const c of list){
     let base=safeName(c.name), n=base, k=1; while(used[n.toLowerCase()]) n=base+' ('+(++k)+')'; used[n.toLowerCase()]=1;
     files.push({name:n+'.'+extOf(c.blob), data:new Uint8Array(await c.blob.arrayBuffer())});
   }
-  saveBlob(makeZip(files),'audioresponder_clips.zip'); toast('Exported '+files.length+' clip(s)');
+  saveBlob(makeZip(files),'audioresponder_clips.zip'); toast('Exported '+files.length+' clip(s)'+(skipped?'. '+skipped+' YouTube pad(s) skipped (links).':''));
 }
 async function importFiles(fileList){
   let n=0;
@@ -849,7 +846,6 @@ function openModal(html){ $('#modal-root').innerHTML = `<div class="scrim" data-
 function closeModal(){
   $('#modal-root').innerHTML='';
   if (REC.mr && REC.mr.state==='recording') REC.mr.stop();
-  if (yRecording()) YREC.mr.stop();
 }
 
 /* ---------- shared pieces ---------- */
@@ -1048,10 +1044,10 @@ const footerHTML = () => `<div class="foot">AudioResponder · ISC License · <a 
 function padHTML(c, i, act){
   const hue=(i*47+250)%360, key=i<9?String(i+1):i===9?'0':'';
   return `<div class="pad" data-id="${c.id}" style="--h:${hue}">
-    <button class="pad-main" data-act="${act||'play'}" data-id="${c.id}">${key?`<kbd>${key}</kbd>`:''}<span class="eq"><i></i><i></i><i></i></span><span class="pad-name">${esc(c.name)}</span></button>
+    <button class="pad-main" data-act="${act||'play'}" data-id="${c.id}">${key?`<kbd>${key}</kbd>`:''}<span class="eq"><i></i><i></i><i></i></span><span class="pad-name">${c.yt?'<i data-lucide="play-circle" style="vertical-align:-3px"></i> ':''}${esc(c.name)}</span></button>
     ${act==='testclip'?'':`<div class="pad-tools">
       <button title="Rename" data-act="rename" data-id="${c.id}"><i data-lucide="pencil"></i></button>
-      <button title="Download" data-act="dl" data-id="${c.id}"><i data-lucide="download"></i></button>
+      <button title="${c.yt?'Copy link':'Download'}" data-act="dl" data-id="${c.id}"><i data-lucide="${c.yt?'link':'download'}"></i></button>
       <button title="Delete" data-act="del" data-id="${c.id}"><i data-lucide="trash-2"></i></button></div>`}
   </div>`;
 }
@@ -1080,11 +1076,11 @@ function dashHTML(){
     <button class="btn btn-primary" data-act="rec-modal"><i data-lucide="mic"></i>Record</button>
     <label class="btn"><i data-lucide="upload"></i>Import<input type="file" accept="audio/*,.zip" multiple hidden data-change="upload"></label>
     <button class="btn" data-act="export"><i data-lucide="archive"></i>Export</button>
-    <button class="btn ${TAB.stream?'sharing':''}" data-act="yt" title="Play audio from a YouTube tab into the cable by sharing that tab's audio (Chrome or Edge)"><i data-lucide="cast"></i>${TAB.stream?'Sharing tab: click to stop':'YouTube audio'}</button>
+    <button class="btn ${TAB.stream?'sharing':''}" data-act="yt" title="Play a YouTube video in a small player, or send a YouTube tab's audio into the cable (Chrome or Edge)"><i data-lucide="cast"></i>${TAB.stream?'Sharing tab: click to stop':'YouTube'}</button>
     <span class="sp"></span>
     <label class="switch"><input type="checkbox" data-change="monitor" ${S.monitor?'checked':''}>Hear it too</label>
     <div class="vol"><i data-lucide="volume-2"></i><input type="range" min="0" max="1" step="0.05" value="${S.volume}" data-input="volume" aria-label="Volume"></div>
-    <button class="btn btn-danger" data-act="stop" title="Stops every clip that is playing right now and rewinds it (shortcut: Esc). Your live mic and the Power setting are not changed." aria-label="Stop all clips"><i data-lucide="square"></i>Stop all</button>
+    <button class="btn btn-danger" data-act="stop" title="Stops every clip that is playing right now and rewinds it, and closes the YouTube player (shortcut: Esc). Your live mic and the Power setting are not changed." aria-label="Stop all clips"><i data-lucide="square"></i>Stop all</button>
   </div>
   ${grid}
   <div class="tip"><i data-lucide="keyboard" style="vertical-align:-3px"></i> Press <b>1–9</b> and <b>0</b> to play the first ten clips, <b>Esc</b> to stop, <b>M</b> to unmute or mute your own voice, <b>P</b> for the power button (off = nothing goes into the cable, so you can test safely). <b>Unmute mic</b> sends your real microphone through the cable, so you can leave ${esc(a.name)} unmuted and never touch its settings: unmute here, speak, then mute here again. In ${esc(a.name)}: ${a.path}, choose <b>${esc(meetMicName())}</b>, and keep this tab open.</div>
@@ -1152,6 +1148,7 @@ const A = {
   skipcheck(){ if(S.step===6) S.beepDone=true; if(S.step===8) S.tested=true; render(); },
   async testclip(t){
     const c = S.clips.find(c=>String(c.id)===t.dataset.id); if(!c) return;
+    if (c.yt){ playYtId(c.yt); return; }
     S.resTry=null;
     const pk = await clipPeak(c);
     if (pk !== null && pk < SILENT){ await playClip(c); S.resTry={status:'silentclip', name:c.name}; render(); return; }
@@ -1163,8 +1160,9 @@ const A = {
   talk(){ toggleLive(); },
   power(){ setPower(!S.power); },
   yt(){ if (TAB.stream) stopTab(); else { openModal(ytModalHTML()); setTimeout(()=>{ const i=$('#yt-url'); if(i) i.focus(); },30); } },
-  'yt-rec'(){ startYtRec(); },
-  'yt-rec-stop'(){ if (yRecording()) YREC.mr.stop(); },
+  'yt-save'(){ saveYtPad(); },
+  'yt-play'(){ if (playYt($('#yt-url').value.trim())){ closeModal(); render(); } },
+  'yt-close'(){ closeYt(); },
   'yt-open'(){ const v=$('#yt-url').value.trim(), u=ytOk(v); if(!u){ toast('Paste a full YouTube link that starts with https://'); return; } window.open(u,'_blank','noopener'); },
   async 'yt-start'(){ if (await startTab()){ closeModal(); render(); toast('Sharing tab audio. Press play on YouTube.'); } },
   'rec-toggle'(){ recToggle(); },
@@ -1175,7 +1173,7 @@ const A = {
   'close-modal'(t,e){ if (e.target===t) closeModal(); },
   'close-modal-btn'(){ closeModal(); render(); },
   export(){ exportZip(); },
-  dl(t){ const c=S.clips.find(c=>String(c.id)===t.dataset.id); if(c) saveBlob(c.blob, safeName(c.name)+'.'+extOf(c.blob)); },
+  dl(t){ const c=S.clips.find(c=>String(c.id)===t.dataset.id); if(c && c.yt) copyText('https://www.youtube.com/watch?v='+c.yt); else if(c) saveBlob(c.blob, safeName(c.name)+'.'+extOf(c.blob)); },
   del(t){
     const c=S.clips.find(c=>String(c.id)===t.dataset.id); if(!c) return;
     openModal(`<h3>Delete "${esc(c.name)}"?</h3><p class="hint">This can't be undone. Download it first if you want a copy.</p>
